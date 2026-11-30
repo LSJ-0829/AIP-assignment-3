@@ -1,0 +1,10 @@
+# Python 3.12. 과제 2와 같은 환경(~/venvs/assignment2)에서 확인한 버전입니다.
+gymnasium==1.4.0
+ImageIO==2.38.1
+imageio-ffmpeg==0.7.0
+mujoco==3.15.0
+numpy==2.5.4
+pillow==13.0.0
+pytest==9.2.0
+scipy==1.18.1
+so101-nexus==0.8.1

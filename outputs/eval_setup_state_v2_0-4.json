@@ -1,0 +1,1441 @@
+{
+ "args": {
+  "task": "setup",
+  "seeds": "0-4",
+  "cameras": false,
+  "v1": false,
+  "setup_kinds": "",
+  "workers": 5,
+  "max_time": 900.0,
+  "out": ""
+ },
+ "summary": {
+  "episodes": 5,
+  "success": 5,
+  "success_rate": 1.0,
+  "piece_rate": 1.0,
+  "mean_sim_time": 310.9
+ },
+ "episodes": [
+  {
+   "seed": 0,
+   "task": "setup",
+   "success": true,
+   "n_ok": 32,
+   "n_target": 32,
+   "n_fallen": 0,
+   "n_dropped": 0,
+   "sim_time": 312.0,
+   "wall_time": 239.4,
+   "timeout": false,
+   "log": [
+    {
+     "label": "setup:a8",
+     "result": "ok",
+     "src": "slot:b4",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "setup:h8",
+     "result": "ok",
+     "src": "slot:b14",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "setup:b8",
+     "result": "ok",
+     "src": "slot:b10",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "setup:g8",
+     "result": "ok",
+     "src": "slot:b11",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "setup:c8",
+     "result": "ok",
+     "src": "slot:b2",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "setup:f8",
+     "result": "ok",
+     "src": "slot:b15",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "setup:d8",
+     "result": "ok",
+     "src": "slot:b5",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "setup:e8",
+     "result": "ok",
+     "src": "slot:b9",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "setup:a7",
+     "result": "ok",
+     "src": "slot:b0",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "setup:h7",
+     "result": "ok",
+     "src": "slot:b1",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "setup:b7",
+     "result": "ok",
+     "src": "slot:b3",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "setup:g7",
+     "result": "ok",
+     "src": "slot:b6",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "setup:c7",
+     "result": "ok",
+     "src": "slot:b7",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "setup:f7",
+     "result": "ok",
+     "src": "slot:b8",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "setup:d7",
+     "result": "ok",
+     "src": "slot:b12",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:e7",
+     "result": "ok",
+     "src": "slot:b13",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:a2",
+     "result": "ok",
+     "src": "slot:w0",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:h2",
+     "result": "ok",
+     "src": "slot:w2",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:b2",
+     "result": "ok",
+     "src": "slot:w4",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:g2",
+     "result": "ok",
+     "src": "slot:w5",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:a1",
+     "result": "ok",
+     "src": "slot:w11",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:h1",
+     "result": "ok",
+     "src": "slot:w13",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:c2",
+     "result": "ok",
+     "src": "slot:w6",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:f2",
+     "result": "ok",
+     "src": "slot:w7",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:d2",
+     "result": "ok",
+     "src": "slot:w10",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:e2",
+     "result": "ok",
+     "src": "slot:w14",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:b1",
+     "result": "ok",
+     "src": "slot:w1",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:g1",
+     "result": "ok",
+     "src": "slot:w3",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:c1",
+     "result": "ok",
+     "src": "slot:w9",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:f1",
+     "result": "ok",
+     "src": "slot:w12",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:d1",
+     "result": "ok",
+     "src": "slot:w8",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:e1",
+     "result": "ok",
+     "src": "slot:w15",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    }
+   ],
+   "info": {
+    "task": "setup",
+    "is_grasped": 0.0,
+    "n_storage_left": 0,
+    "success": true,
+    "n_ok": 32,
+    "n_target": 32,
+    "n_fallen": 0,
+    "n_dropped": 0,
+    "piece_where": {
+     "w_P1": "board",
+     "w_P2": "board",
+     "w_P3": "board",
+     "w_P4": "board",
+     "w_P5": "board",
+     "w_P6": "board",
+     "w_P7": "board",
+     "w_P8": "board",
+     "w_R1": "board",
+     "w_R2": "board",
+     "w_N1": "board",
+     "w_N2": "board",
+     "w_B1": "board",
+     "w_B2": "board",
+     "w_Q": "board",
+     "w_K": "board",
+     "b_P1": "board",
+     "b_P2": "board",
+     "b_P3": "board",
+     "b_P4": "board",
+     "b_P5": "board",
+     "b_P6": "board",
+     "b_P7": "board",
+     "b_P8": "board",
+     "b_R1": "board",
+     "b_R2": "board",
+     "b_N1": "board",
+     "b_N2": "board",
+     "b_B1": "board",
+     "b_B2": "board",
+     "b_Q": "board",
+     "b_K": "board"
+    },
+    "energy_norm": 2.0494875925576626,
+    "action_delta_norm": 0.0
+   }
+  },
+  {
+   "seed": 1,
+   "task": "setup",
+   "success": true,
+   "n_ok": 32,
+   "n_target": 32,
+   "n_fallen": 0,
+   "n_dropped": 0,
+   "sim_time": 311.8,
+   "wall_time": 239.8,
+   "timeout": false,
+   "log": [
+    {
+     "label": "setup:a8",
+     "result": "ok",
+     "src": "slot:b0",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "setup:h8",
+     "result": "ok",
+     "src": "slot:b7",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "setup:b8",
+     "result": "ok",
+     "src": "slot:b5",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "setup:g8",
+     "result": "ok",
+     "src": "slot:b11",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "setup:c8",
+     "result": "ok",
+     "src": "slot:b8",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "setup:f8",
+     "result": "ok",
+     "src": "slot:b10",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "setup:d8",
+     "result": "ok",
+     "src": "slot:b2",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "setup:e8",
+     "result": "ok",
+     "src": "slot:b12",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "setup:a7",
+     "result": "ok",
+     "src": "slot:b1",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "setup:h7",
+     "result": "ok",
+     "src": "slot:b3",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "setup:b7",
+     "result": "ok",
+     "src": "slot:b4",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "setup:g7",
+     "result": "ok",
+     "src": "slot:b6",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "setup:c7",
+     "result": "ok",
+     "src": "slot:b9",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "setup:f7",
+     "result": "ok",
+     "src": "slot:b13",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "setup:d7",
+     "result": "ok",
+     "src": "slot:b14",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:e7",
+     "result": "ok",
+     "src": "slot:b15",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:a2",
+     "result": "ok",
+     "src": "slot:w0",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:h2",
+     "result": "ok",
+     "src": "slot:w2",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:b2",
+     "result": "ok",
+     "src": "slot:w5",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:g2",
+     "result": "ok",
+     "src": "slot:w6",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:a1",
+     "result": "ok",
+     "src": "slot:w7",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:h1",
+     "result": "ok",
+     "src": "slot:w9",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:c2",
+     "result": "ok",
+     "src": "slot:w8",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:f2",
+     "result": "ok",
+     "src": "slot:w10",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:d2",
+     "result": "ok",
+     "src": "slot:w13",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:e2",
+     "result": "ok",
+     "src": "slot:w14",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:b1",
+     "result": "ok",
+     "src": "slot:w3",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:g1",
+     "result": "ok",
+     "src": "slot:w12",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:c1",
+     "result": "ok",
+     "src": "slot:w1",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:f1",
+     "result": "ok",
+     "src": "slot:w11",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:d1",
+     "result": "ok",
+     "src": "slot:w4",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:e1",
+     "result": "ok",
+     "src": "slot:w15",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    }
+   ],
+   "info": {
+    "task": "setup",
+    "is_grasped": 0.0,
+    "n_storage_left": 0,
+    "success": true,
+    "n_ok": 32,
+    "n_target": 32,
+    "n_fallen": 0,
+    "n_dropped": 0,
+    "piece_where": {
+     "w_P1": "board",
+     "w_P2": "board",
+     "w_P3": "board",
+     "w_P4": "board",
+     "w_P5": "board",
+     "w_P6": "board",
+     "w_P7": "board",
+     "w_P8": "board",
+     "w_R1": "board",
+     "w_R2": "board",
+     "w_N1": "board",
+     "w_N2": "board",
+     "w_B1": "board",
+     "w_B2": "board",
+     "w_Q": "board",
+     "w_K": "board",
+     "b_P1": "board",
+     "b_P2": "board",
+     "b_P3": "board",
+     "b_P4": "board",
+     "b_P5": "board",
+     "b_P6": "board",
+     "b_P7": "board",
+     "b_P8": "board",
+     "b_R1": "board",
+     "b_R2": "board",
+     "b_N1": "board",
+     "b_N2": "board",
+     "b_B1": "board",
+     "b_B2": "board",
+     "b_Q": "board",
+     "b_K": "board"
+    },
+    "energy_norm": 2.0494875925576626,
+    "action_delta_norm": 0.0
+   }
+  },
+  {
+   "seed": 2,
+   "task": "setup",
+   "success": true,
+   "n_ok": 32,
+   "n_target": 32,
+   "n_fallen": 0,
+   "n_dropped": 0,
+   "sim_time": 309.5,
+   "wall_time": 242.4,
+   "timeout": false,
+   "log": [
+    {
+     "label": "setup:a8",
+     "result": "ok",
+     "src": "slot:b6",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "setup:h8",
+     "result": "ok",
+     "src": "slot:b15",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "setup:b8",
+     "result": "ok",
+     "src": "slot:b3",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "setup:g8",
+     "result": "ok",
+     "src": "slot:b8",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "setup:c8",
+     "result": "ok",
+     "src": "slot:b12",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "setup:f8",
+     "result": "ok",
+     "src": "slot:b13",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "setup:e8",
+     "result": "ok",
+     "src": "slot:b4",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "setup:d8",
+     "result": "ok",
+     "src": "slot:b11",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "setup:a7",
+     "result": "ok",
+     "src": "slot:b0",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "setup:h7",
+     "result": "ok",
+     "src": "slot:b1",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "setup:b7",
+     "result": "ok",
+     "src": "slot:b2",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "setup:g7",
+     "result": "ok",
+     "src": "slot:b5",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "setup:c7",
+     "result": "ok",
+     "src": "slot:b7",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "setup:f7",
+     "result": "ok",
+     "src": "slot:b9",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "setup:d7",
+     "result": "ok",
+     "src": "slot:b10",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:e7",
+     "result": "ok",
+     "src": "slot:b14",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:a2",
+     "result": "ok",
+     "src": "slot:w1",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:h2",
+     "result": "ok",
+     "src": "slot:w2",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:b2",
+     "result": "ok",
+     "src": "slot:w4",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:g2",
+     "result": "ok",
+     "src": "slot:w5",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:a1",
+     "result": "ok",
+     "src": "slot:w9",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:h1",
+     "result": "ok",
+     "src": "slot:w14",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:c2",
+     "result": "ok",
+     "src": "slot:w11",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:f2",
+     "result": "ok",
+     "src": "slot:w12",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:d2",
+     "result": "ok",
+     "src": "slot:w13",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:e2",
+     "result": "ok",
+     "src": "slot:w15",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "setup:b1",
+     "result": "ok",
+     "src": "slot:w0",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:g1",
+     "result": "ok",
+     "src": "slot:w10",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:c1",
+     "result": "ok",
+     "src": "slot:w6",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:f1",
+     "result": "ok",
+     "src": "slot:w8",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:d1",
+     "result": "ok",
+     "src": "slot:w3",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:e1",
+     "result": "ok",
+     "src": "slot:w7",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    }
+   ],
+   "info": {
+    "task": "setup",
+    "is_grasped": 0.0,
+    "n_storage_left": 0,
+    "success": true,
+    "n_ok": 32,
+    "n_target": 32,
+    "n_fallen": 0,
+    "n_dropped": 0,
+    "piece_where": {
+     "w_P1": "board",
+     "w_P2": "board",
+     "w_P3": "board",
+     "w_P4": "board",
+     "w_P5": "board",
+     "w_P6": "board",
+     "w_P7": "board",
+     "w_P8": "board",
+     "w_R1": "board",
+     "w_R2": "board",
+     "w_N1": "board",
+     "w_N2": "board",
+     "w_B1": "board",
+     "w_B2": "board",
+     "w_Q": "board",
+     "w_K": "board",
+     "b_P1": "board",
+     "b_P2": "board",
+     "b_P3": "board",
+     "b_P4": "board",
+     "b_P5": "board",
+     "b_P6": "board",
+     "b_P7": "board",
+     "b_P8": "board",
+     "b_R1": "board",
+     "b_R2": "board",
+     "b_N1": "board",
+     "b_N2": "board",
+     "b_B1": "board",
+     "b_B2": "board",
+     "b_Q": "board",
+     "b_K": "board"
+    },
+    "energy_norm": 2.0494875925576626,
+    "action_delta_norm": 0.0
+   }
+  },
+  {
+   "seed": 3,
+   "task": "setup",
+   "success": true,
+   "n_ok": 32,
+   "n_target": 32,
+   "n_fallen": 0,
+   "n_dropped": 0,
+   "sim_time": 310.0,
+   "wall_time": 241.8,
+   "timeout": false,
+   "log": [
+    {
+     "label": "setup:a8",
+     "result": "ok",
+     "src": "slot:b7",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "setup:h8",
+     "result": "ok",
+     "src": "slot:b15",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "setup:b8",
+     "result": "ok",
+     "src": "slot:b8",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "setup:g8",
+     "result": "ok",
+     "src": "slot:b9",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "setup:c8",
+     "result": "ok",
+     "src": "slot:b4",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "setup:f8",
+     "result": "ok",
+     "src": "slot:b12",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "setup:d8",
+     "result": "ok",
+     "src": "slot:b5",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "setup:e8",
+     "result": "ok",
+     "src": "slot:b14",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "setup:a7",
+     "result": "ok",
+     "src": "slot:b0",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "setup:h7",
+     "result": "ok",
+     "src": "slot:b1",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "setup:b7",
+     "result": "ok",
+     "src": "slot:b2",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "setup:g7",
+     "result": "ok",
+     "src": "slot:b3",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "setup:c7",
+     "result": "ok",
+     "src": "slot:b6",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "setup:f7",
+     "result": "ok",
+     "src": "slot:b10",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "setup:d7",
+     "result": "ok",
+     "src": "slot:b11",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:e7",
+     "result": "ok",
+     "src": "slot:b13",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:a2",
+     "result": "ok",
+     "src": "slot:w3",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:h2",
+     "result": "ok",
+     "src": "slot:w5",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:b2",
+     "result": "ok",
+     "src": "slot:w8",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:g2",
+     "result": "ok",
+     "src": "slot:w9",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:a1",
+     "result": "ok",
+     "src": "slot:w2",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:h1",
+     "result": "ok",
+     "src": "slot:w15",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "setup:c2",
+     "result": "ok",
+     "src": "slot:w10",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:f2",
+     "result": "ok",
+     "src": "slot:w11",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:d2",
+     "result": "ok",
+     "src": "slot:w13",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:e2",
+     "result": "ok",
+     "src": "slot:w14",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:b1",
+     "result": "ok",
+     "src": "slot:w0",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:g1",
+     "result": "ok",
+     "src": "slot:w7",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:c1",
+     "result": "ok",
+     "src": "slot:w4",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:f1",
+     "result": "ok",
+     "src": "slot:w12",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:e1",
+     "result": "ok",
+     "src": "slot:w1",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:d1",
+     "result": "ok",
+     "src": "slot:w6",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    }
+   ],
+   "info": {
+    "task": "setup",
+    "is_grasped": 0.0,
+    "n_storage_left": 0,
+    "success": true,
+    "n_ok": 32,
+    "n_target": 32,
+    "n_fallen": 0,
+    "n_dropped": 0,
+    "piece_where": {
+     "w_P1": "board",
+     "w_P2": "board",
+     "w_P3": "board",
+     "w_P4": "board",
+     "w_P5": "board",
+     "w_P6": "board",
+     "w_P7": "board",
+     "w_P8": "board",
+     "w_R1": "board",
+     "w_R2": "board",
+     "w_N1": "board",
+     "w_N2": "board",
+     "w_B1": "board",
+     "w_B2": "board",
+     "w_Q": "board",
+     "w_K": "board",
+     "b_P1": "board",
+     "b_P2": "board",
+     "b_P3": "board",
+     "b_P4": "board",
+     "b_P5": "board",
+     "b_P6": "board",
+     "b_P7": "board",
+     "b_P8": "board",
+     "b_R1": "board",
+     "b_R2": "board",
+     "b_N1": "board",
+     "b_N2": "board",
+     "b_B1": "board",
+     "b_B2": "board",
+     "b_Q": "board",
+     "b_K": "board"
+    },
+    "energy_norm": 2.04885205874174,
+    "action_delta_norm": 0.0
+   }
+  },
+  {
+   "seed": 4,
+   "task": "setup",
+   "success": true,
+   "n_ok": 32,
+   "n_target": 32,
+   "n_fallen": 0,
+   "n_dropped": 0,
+   "sim_time": 311.1,
+   "wall_time": 242.3,
+   "timeout": false,
+   "log": [
+    {
+     "label": "setup:a8",
+     "result": "ok",
+     "src": "slot:b1",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "setup:h8",
+     "result": "ok",
+     "src": "slot:b10",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "setup:b8",
+     "result": "ok",
+     "src": "slot:b3",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "setup:g8",
+     "result": "ok",
+     "src": "slot:b11",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "setup:c8",
+     "result": "ok",
+     "src": "slot:b8",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "setup:f8",
+     "result": "ok",
+     "src": "slot:b12",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "setup:e8",
+     "result": "ok",
+     "src": "slot:b6",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "setup:d8",
+     "result": "ok",
+     "src": "slot:b9",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "setup:a7",
+     "result": "ok",
+     "src": "slot:b0",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "setup:h7",
+     "result": "ok",
+     "src": "slot:b2",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "setup:b7",
+     "result": "ok",
+     "src": "slot:b4",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "setup:g7",
+     "result": "ok",
+     "src": "slot:b5",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "setup:c7",
+     "result": "ok",
+     "src": "slot:b7",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "setup:f7",
+     "result": "ok",
+     "src": "slot:b13",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "setup:d7",
+     "result": "ok",
+     "src": "slot:b14",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:e7",
+     "result": "ok",
+     "src": "slot:b15",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:a2",
+     "result": "ok",
+     "src": "slot:w1",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:h2",
+     "result": "ok",
+     "src": "slot:w3",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:b2",
+     "result": "ok",
+     "src": "slot:w4",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:g2",
+     "result": "ok",
+     "src": "slot:w5",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:a1",
+     "result": "ok",
+     "src": "slot:w6",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:h1",
+     "result": "ok",
+     "src": "slot:w7",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:c2",
+     "result": "ok",
+     "src": "slot:w9",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:f2",
+     "result": "ok",
+     "src": "slot:w10",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:d2",
+     "result": "ok",
+     "src": "slot:w11",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:e2",
+     "result": "ok",
+     "src": "slot:w13",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:b1",
+     "result": "ok",
+     "src": "slot:w2",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:g1",
+     "result": "ok",
+     "src": "slot:w14",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:c1",
+     "result": "ok",
+     "src": "slot:w0",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:f1",
+     "result": "ok",
+     "src": "slot:w12",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:e1",
+     "result": "ok",
+     "src": "slot:w8",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:d1",
+     "result": "ok",
+     "src": "slot:w15",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    }
+   ],
+   "info": {
+    "task": "setup",
+    "is_grasped": 0.0,
+    "n_storage_left": 0,
+    "success": true,
+    "n_ok": 32,
+    "n_target": 32,
+    "n_fallen": 0,
+    "n_dropped": 0,
+    "piece_where": {
+     "w_P1": "board",
+     "w_P2": "board",
+     "w_P3": "board",
+     "w_P4": "board",
+     "w_P5": "board",
+     "w_P6": "board",
+     "w_P7": "board",
+     "w_P8": "board",
+     "w_R1": "board",
+     "w_R2": "board",
+     "w_N1": "board",
+     "w_N2": "board",
+     "w_B1": "board",
+     "w_B2": "board",
+     "w_Q": "board",
+     "w_K": "board",
+     "b_P1": "board",
+     "b_P2": "board",
+     "b_P3": "board",
+     "b_P4": "board",
+     "b_P5": "board",
+     "b_P6": "board",
+     "b_P7": "board",
+     "b_P8": "board",
+     "b_R1": "board",
+     "b_R2": "board",
+     "b_N1": "board",
+     "b_N2": "board",
+     "b_B1": "board",
+     "b_B2": "board",
+     "b_Q": "board",
+     "b_K": "board"
+    },
+    "energy_norm": 2.04885205874174,
+    "action_delta_norm": 0.0
+   }
+  }
+ ]
+}

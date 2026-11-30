@@ -1,0 +1,4 @@
+__pycache__/
+*.pyc
+outputs/videos/
+outputs/parallel_gripper_backup/

@@ -1,0 +1,680 @@
+{
+ "args": {
+  "task": "clear",
+  "seeds": "0-4",
+  "cameras": false,
+  "v1": false,
+  "setup_kinds": "",
+  "workers": 5,
+  "max_time": 900.0,
+  "out": ""
+ },
+ "summary": {
+  "episodes": 5,
+  "success": 5,
+  "success_rate": 1.0,
+  "piece_rate": 1.0,
+  "mean_sim_time": 122.3
+ },
+ "episodes": [
+  {
+   "seed": 0,
+   "task": "clear",
+   "success": true,
+   "n_ok": 13,
+   "n_target": 13,
+   "n_fallen": 0,
+   "n_dropped": 0,
+   "sim_time": 130.4,
+   "wall_time": 88.0,
+   "timeout": false,
+   "log": [
+    {
+     "label": "clear:sq:f2",
+     "result": "ok",
+     "src": "sq:f2",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "clear:sq:f3",
+     "result": "ok",
+     "src": "sq:f3",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "clear:sq:h3",
+     "result": "ok",
+     "src": "sq:h3",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "clear:sq:d4",
+     "result": "ok",
+     "src": "sq:d4",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "clear:sq:c4",
+     "result": "ok",
+     "src": "sq:c4",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "clear:sq:c5",
+     "result": "ok",
+     "src": "sq:c5",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "clear:sq:b5",
+     "result": "ok",
+     "src": "sq:b5",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "clear:sq:d6",
+     "result": "ok",
+     "src": "sq:d6",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "clear:sq:c6",
+     "result": "ok",
+     "src": "sq:c6",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "clear:sq:a7",
+     "result": "ok",
+     "src": "sq:a7",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "clear:sq:e8",
+     "result": "ok",
+     "src": "sq:e8",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "clear:sq:c8",
+     "result": "ok",
+     "src": "sq:c8",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "clear:sq:d8",
+     "result": "ok",
+     "src": "sq:d8",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    }
+   ],
+   "info": {
+    "task": "clear",
+    "is_grasped": 0.0,
+    "n_board_left": 0,
+    "prefill_ok": true,
+    "n_prefill": 2,
+    "success": true,
+    "n_ok": 13,
+    "n_target": 13,
+    "n_fallen": 0,
+    "n_dropped": 0,
+    "piece_where": {
+     "w_P3": "slot:w5",
+     "w_P5": "slot:w7",
+     "w_P6": "slot:w0",
+     "w_P7": "slot:w3",
+     "w_N1": "slot:w4",
+     "w_N2": "slot:w6",
+     "w_B1": "slot:w1",
+     "w_K": "slot:w2",
+     "b_P2": "slot:b3",
+     "b_P4": "slot:b4",
+     "b_P7": "slot:b5",
+     "b_R1": "slot:b6",
+     "b_N2": "slot:b0",
+     "b_B2": "slot:b2",
+     "b_K": "slot:b1"
+    },
+    "energy_norm": 2.04885205874174,
+    "action_delta_norm": 0.0
+   }
+  },
+  {
+   "seed": 1,
+   "task": "clear",
+   "success": true,
+   "n_ok": 10,
+   "n_target": 10,
+   "n_fallen": 0,
+   "n_dropped": 0,
+   "sim_time": 102.4,
+   "wall_time": 70.3,
+   "timeout": false,
+   "log": [
+    {
+     "label": "clear:sq:d1",
+     "result": "ok",
+     "src": "sq:d1",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "clear:sq:b1",
+     "result": "ok",
+     "src": "sq:b1",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "clear:sq:d2",
+     "result": "ok",
+     "src": "sq:d2",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "clear:sq:h2",
+     "result": "ok",
+     "src": "sq:h2",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "clear:sq:b3",
+     "result": "ok",
+     "src": "sq:b3",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "clear:sq:e4",
+     "result": "ok",
+     "src": "sq:e4",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "clear:sq:h4",
+     "result": "ok",
+     "src": "sq:h4",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "clear:sq:f6",
+     "result": "ok",
+     "src": "sq:f6",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "clear:sq:b7",
+     "result": "ok",
+     "src": "sq:b7",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "clear:sq:h8",
+     "result": "ok",
+     "src": "sq:h8",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    }
+   ],
+   "info": {
+    "task": "clear",
+    "is_grasped": 0.0,
+    "n_board_left": 0,
+    "prefill_ok": true,
+    "n_prefill": 5,
+    "success": true,
+    "n_ok": 10,
+    "n_target": 10,
+    "n_fallen": 0,
+    "n_dropped": 0,
+    "piece_where": {
+     "w_P2": "slot:w9",
+     "w_P3": "slot:w0",
+     "w_P4": "slot:w5",
+     "w_P7": "slot:w3",
+     "w_P8": "slot:w7",
+     "w_R1": "slot:w4",
+     "w_N1": "slot:w1",
+     "w_N2": "slot:w6",
+     "w_B1": "slot:w2",
+     "w_K": "slot:w8",
+     "b_P1": "slot:b2",
+     "b_P2": "slot:b4",
+     "b_P7": "slot:b0",
+     "b_B2": "slot:b3",
+     "b_K": "slot:b1"
+    },
+    "energy_norm": 2.04885205874174,
+    "action_delta_norm": 0.0
+   }
+  },
+  {
+   "seed": 2,
+   "task": "clear",
+   "success": true,
+   "n_ok": 13,
+   "n_target": 13,
+   "n_fallen": 0,
+   "n_dropped": 0,
+   "sim_time": 132.3,
+   "wall_time": 91.7,
+   "timeout": false,
+   "log": [
+    {
+     "label": "clear:sq:f2",
+     "result": "ok",
+     "src": "sq:f2",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "clear:sq:c3",
+     "result": "ok",
+     "src": "sq:c3",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "clear:sq:e4",
+     "result": "ok",
+     "src": "sq:e4",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "clear:sq:d5",
+     "result": "ok",
+     "src": "sq:d5",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "clear:sq:e5",
+     "result": "ok",
+     "src": "sq:e5",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "clear:sq:d6",
+     "result": "ok",
+     "src": "sq:d6",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "clear:sq:e6",
+     "result": "ok",
+     "src": "sq:e6",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "clear:sq:c6",
+     "result": "ok",
+     "src": "sq:c6",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "clear:sq:h6",
+     "result": "ok",
+     "src": "sq:h6",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "clear:sq:e7",
+     "result": "ok",
+     "src": "sq:e7",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "clear:sq:f7",
+     "result": "ok",
+     "src": "sq:f7",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "clear:sq:g7",
+     "result": "ok",
+     "src": "sq:g7",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "clear:sq:c8",
+     "result": "ok",
+     "src": "sq:c8",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    }
+   ],
+   "info": {
+    "task": "clear",
+    "is_grasped": 0.0,
+    "n_board_left": 0,
+    "prefill_ok": true,
+    "n_prefill": 4,
+    "success": true,
+    "n_ok": 13,
+    "n_target": 13,
+    "n_fallen": 0,
+    "n_dropped": 0,
+    "piece_where": {
+     "w_P7": "slot:w0",
+     "w_P8": "slot:w2",
+     "w_N1": "slot:w4",
+     "w_Q": "slot:w3",
+     "w_K": "slot:w1",
+     "b_P1": "slot:b5",
+     "b_P2": "slot:b9",
+     "b_P3": "slot:b1",
+     "b_P4": "slot:b8",
+     "b_P6": "slot:b4",
+     "b_P7": "slot:b0",
+     "b_P8": "slot:b6",
+     "b_R1": "slot:b7",
+     "b_R2": "slot:b2",
+     "b_N1": "slot:b11",
+     "b_B1": "slot:b3",
+     "b_K": "slot:b10"
+    },
+    "energy_norm": 2.053782535591626,
+    "action_delta_norm": 0.0
+   }
+  },
+  {
+   "seed": 3,
+   "task": "clear",
+   "success": true,
+   "n_ok": 13,
+   "n_target": 13,
+   "n_fallen": 0,
+   "n_dropped": 0,
+   "sim_time": 129.9,
+   "wall_time": 93.8,
+   "timeout": false,
+   "log": [
+    {
+     "label": "clear:sq:d1",
+     "result": "ok",
+     "src": "sq:d1",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "clear:sq:c1",
+     "result": "ok",
+     "src": "sq:c1",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "clear:sq:e2",
+     "result": "ok",
+     "src": "sq:e2",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "clear:sq:h1",
+     "result": "ok",
+     "src": "sq:h1",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "clear:sq:h2",
+     "result": "ok",
+     "src": "sq:h2",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "clear:sq:b3",
+     "result": "ok",
+     "src": "sq:b3",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "clear:sq:a3",
+     "result": "ok",
+     "src": "sq:a3",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "clear:sq:f4",
+     "result": "ok",
+     "src": "sq:f4",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "clear:sq:d5",
+     "result": "ok",
+     "src": "sq:d5",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "clear:sq:h5",
+     "result": "ok",
+     "src": "sq:h5",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "clear:sq:e7",
+     "result": "ok",
+     "src": "sq:e7",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "clear:sq:d7",
+     "result": "ok",
+     "src": "sq:d7",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "clear:sq:c7",
+     "result": "ok",
+     "src": "sq:c7",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    }
+   ],
+   "info": {
+    "task": "clear",
+    "is_grasped": 0.0,
+    "n_board_left": 0,
+    "prefill_ok": true,
+    "n_prefill": 8,
+    "success": true,
+    "n_ok": 13,
+    "n_target": 13,
+    "n_fallen": 0,
+    "n_dropped": 0,
+    "piece_where": {
+     "w_P1": "slot:w1",
+     "w_P3": "slot:w2",
+     "w_P4": "slot:w7",
+     "w_P6": "slot:w0",
+     "w_P7": "slot:w4",
+     "w_N1": "slot:w5",
+     "w_B1": "slot:w6",
+     "w_Q": "slot:w3",
+     "w_K": "slot:w8",
+     "b_P3": "slot:b10",
+     "b_P4": "slot:b8",
+     "b_P6": "slot:b9",
+     "b_P8": "slot:b0",
+     "b_R1": "slot:b4",
+     "b_R2": "slot:b3",
+     "b_N1": "slot:b1",
+     "b_N2": "slot:b2",
+     "b_B1": "slot:b7",
+     "b_B2": "slot:b11",
+     "b_Q": "slot:b5",
+     "b_K": "slot:b6"
+    },
+    "energy_norm": 2.04885205874174,
+    "action_delta_norm": 0.0
+   }
+  },
+  {
+   "seed": 4,
+   "task": "clear",
+   "success": true,
+   "n_ok": 12,
+   "n_target": 12,
+   "n_fallen": 0,
+   "n_dropped": 0,
+   "sim_time": 116.7,
+   "wall_time": 80.7,
+   "timeout": false,
+   "log": [
+    {
+     "label": "clear:sq:e1",
+     "result": "ok",
+     "src": "sq:e1",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "clear:sq:h1",
+     "result": "ok",
+     "src": "sq:h1",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "clear:sq:g3",
+     "result": "ok",
+     "src": "sq:g3",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "clear:sq:e4",
+     "result": "ok",
+     "src": "sq:e4",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "clear:sq:d4",
+     "result": "ok",
+     "src": "sq:d4",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "clear:sq:g4",
+     "result": "ok",
+     "src": "sq:g4",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "clear:sq:c7",
+     "result": "ok",
+     "src": "sq:c7",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "clear:sq:h7",
+     "result": "ok",
+     "src": "sq:h7",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "clear:sq:d8",
+     "result": "ok",
+     "src": "sq:d8",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "clear:sq:b8",
+     "result": "ok",
+     "src": "sq:b8",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "clear:sq:a8",
+     "result": "ok",
+     "src": "sq:a8",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "clear:sq:h8",
+     "result": "ok",
+     "src": "sq:h8",
+     "pitch_src": 70,
+     "pitch_dst": 70
+    }
+   ],
+   "info": {
+    "task": "clear",
+    "is_grasped": 0.0,
+    "n_board_left": 0,
+    "prefill_ok": true,
+    "n_prefill": 2,
+    "success": true,
+    "n_ok": 12,
+    "n_target": 12,
+    "n_fallen": 0,
+    "n_dropped": 0,
+    "piece_where": {
+     "w_P1": "slot:w8",
+     "w_P2": "slot:w5",
+     "w_P4": "slot:w0",
+     "w_P8": "slot:w7",
+     "w_R1": "slot:w6",
+     "w_N1": "slot:w1",
+     "w_N2": "slot:w2",
+     "w_B2": "slot:w4",
+     "w_K": "slot:w3",
+     "b_P1": "slot:b2",
+     "b_P4": "slot:b0",
+     "b_P6": "slot:b3",
+     "b_N2": "slot:b4",
+     "b_K": "slot:b1"
+    },
+    "energy_norm": 2.04885205874174,
+    "action_delta_norm": 0.0
+   }
+  }
+ ]
+}

@@ -1,0 +1,476 @@
+{
+ "args": {
+  "task": "sort",
+  "seeds": "0-4",
+  "cameras": false,
+  "v1": false,
+  "setup_kinds": "",
+  "workers": 5,
+  "max_time": 900.0,
+  "out": ""
+ },
+ "summary": {
+  "episodes": 5,
+  "success": 5,
+  "success_rate": 1.0,
+  "piece_rate": 1.0,
+  "mean_sim_time": 76.0
+ },
+ "episodes": [
+  {
+   "seed": 0,
+   "task": "sort",
+   "success": true,
+   "n_ok": 6,
+   "n_target": 6,
+   "n_fallen": 0,
+   "n_dropped": 0,
+   "sim_time": 77.1,
+   "wall_time": 51.0,
+   "timeout": false,
+   "log": [
+    {
+     "label": "sort:w0",
+     "result": "ok",
+     "src": "handoff",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "sort:w1",
+     "result": "ok",
+     "src": "handoff",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "sort:b0",
+     "result": "ok",
+     "src": "handoff",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "sort:b1",
+     "result": "ok",
+     "src": "handoff",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "sort:w2",
+     "result": "ok",
+     "src": "handoff",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "sort:w3",
+     "result": "ok",
+     "src": "handoff",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    }
+   ],
+   "info": {
+    "task": "sort",
+    "is_grasped": 0.0,
+    "n_handed": 6,
+    "n_total": 6,
+    "player_done": true,
+    "n_disturbed": 0,
+    "success": true,
+    "n_ok": 6,
+    "n_target": 6,
+    "n_fallen": 0,
+    "n_dropped": 0,
+    "piece_where": {
+     "w_P1": "board",
+     "w_P3": "slot:w0",
+     "w_P4": "board",
+     "w_P5": "slot:w3",
+     "w_P7": "board",
+     "w_R1": "board",
+     "w_N1": "slot:w2",
+     "w_N2": "slot:w1",
+     "w_K": "board",
+     "b_P2": "board",
+     "b_P4": "board",
+     "b_P7": "slot:b1",
+     "b_R1": "board",
+     "b_N1": "board",
+     "b_N2": "slot:b0",
+     "b_B2": "board",
+     "b_Q": "board",
+     "b_K": "board"
+    },
+    "energy_norm": 2.04885205874174,
+    "action_delta_norm": 0.0
+   }
+  },
+  {
+   "seed": 1,
+   "task": "sort",
+   "success": true,
+   "n_ok": 6,
+   "n_target": 6,
+   "n_fallen": 0,
+   "n_dropped": 0,
+   "sim_time": 75.8,
+   "wall_time": 49.5,
+   "timeout": false,
+   "log": [
+    {
+     "label": "sort:b0",
+     "result": "ok",
+     "src": "handoff",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "sort:b1",
+     "result": "ok",
+     "src": "handoff",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "sort:w0",
+     "result": "ok",
+     "src": "handoff",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "sort:w1",
+     "result": "ok",
+     "src": "handoff",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "sort:w2",
+     "result": "ok",
+     "src": "handoff",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "sort:b2",
+     "result": "ok",
+     "src": "handoff",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    }
+   ],
+   "info": {
+    "task": "sort",
+    "is_grasped": 0.0,
+    "n_handed": 6,
+    "n_total": 6,
+    "player_done": true,
+    "n_disturbed": 0,
+    "success": true,
+    "n_ok": 6,
+    "n_target": 6,
+    "n_fallen": 0,
+    "n_dropped": 0,
+    "piece_where": {
+     "w_P2": "slot:w1",
+     "w_P3": "board",
+     "w_P4": "slot:w2",
+     "w_P8": "slot:w0",
+     "w_N2": "board",
+     "w_K": "board",
+     "b_P1": "board",
+     "b_P2": "slot:b1",
+     "b_P3": "board",
+     "b_P6": "board",
+     "b_P7": "slot:b0",
+     "b_R1": "board",
+     "b_R2": "board",
+     "b_N1": "board",
+     "b_N2": "board",
+     "b_B2": "slot:b2",
+     "b_Q": "board",
+     "b_K": "board"
+    },
+    "energy_norm": 2.04885205874174,
+    "action_delta_norm": 0.0
+   }
+  },
+  {
+   "seed": 2,
+   "task": "sort",
+   "success": true,
+   "n_ok": 6,
+   "n_target": 6,
+   "n_fallen": 0,
+   "n_dropped": 0,
+   "sim_time": 74.3,
+   "wall_time": 48.6,
+   "timeout": false,
+   "log": [
+    {
+     "label": "sort:b0",
+     "result": "ok",
+     "src": "handoff",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "sort:b1",
+     "result": "ok",
+     "src": "handoff",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "sort:w0",
+     "result": "ok",
+     "src": "handoff",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "sort:b2",
+     "result": "ok",
+     "src": "handoff",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "sort:w1",
+     "result": "ok",
+     "src": "handoff",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "sort:b3",
+     "result": "ok",
+     "src": "handoff",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    }
+   ],
+   "info": {
+    "task": "sort",
+    "is_grasped": 0.0,
+    "n_handed": 6,
+    "n_total": 6,
+    "player_done": true,
+    "n_disturbed": 0,
+    "success": true,
+    "n_ok": 6,
+    "n_target": 6,
+    "n_fallen": 0,
+    "n_dropped": 0,
+    "piece_where": {
+     "w_P7": "board",
+     "w_P8": "slot:w0",
+     "w_N1": "board",
+     "w_B1": "slot:w1",
+     "w_Q": "board",
+     "w_K": "board",
+     "b_P1": "slot:b0",
+     "b_P2": "slot:b3",
+     "b_P4": "board",
+     "b_P6": "board",
+     "b_P8": "board",
+     "b_R1": "board",
+     "b_R2": "slot:b1",
+     "b_N1": "board",
+     "b_N2": "slot:b2",
+     "b_B2": "board",
+     "b_Q": "board",
+     "b_K": "board"
+    },
+    "energy_norm": 2.04885205874174,
+    "action_delta_norm": 0.0
+   }
+  },
+  {
+   "seed": 3,
+   "task": "sort",
+   "success": true,
+   "n_ok": 6,
+   "n_target": 6,
+   "n_fallen": 0,
+   "n_dropped": 0,
+   "sim_time": 74.5,
+   "wall_time": 51.2,
+   "timeout": false,
+   "log": [
+    {
+     "label": "sort:b0",
+     "result": "ok",
+     "src": "handoff",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "sort:b1",
+     "result": "ok",
+     "src": "handoff",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "sort:b2",
+     "result": "ok",
+     "src": "handoff",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "sort:w0",
+     "result": "ok",
+     "src": "handoff",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "sort:b3",
+     "result": "ok",
+     "src": "handoff",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "sort:w1",
+     "result": "ok",
+     "src": "handoff",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    }
+   ],
+   "info": {
+    "task": "sort",
+    "is_grasped": 0.0,
+    "n_handed": 6,
+    "n_total": 6,
+    "player_done": true,
+    "n_disturbed": 0,
+    "success": true,
+    "n_ok": 6,
+    "n_target": 6,
+    "n_fallen": 0,
+    "n_dropped": 0,
+    "piece_where": {
+     "w_P1": "board",
+     "w_P4": "slot:w0",
+     "w_R1": "board",
+     "w_N1": "board",
+     "w_N2": "board",
+     "w_B1": "slot:w1",
+     "w_B2": "board",
+     "w_K": "board",
+     "b_P1": "board",
+     "b_P3": "board",
+     "b_P4": "board",
+     "b_P6": "slot:b1",
+     "b_R1": "slot:b2",
+     "b_N1": "board",
+     "b_N2": "slot:b0",
+     "b_B1": "slot:b3",
+     "b_B2": "board",
+     "b_K": "board"
+    },
+    "energy_norm": 2.04885205874174,
+    "action_delta_norm": 0.0
+   }
+  },
+  {
+   "seed": 4,
+   "task": "sort",
+   "success": true,
+   "n_ok": 6,
+   "n_target": 6,
+   "n_fallen": 0,
+   "n_dropped": 0,
+   "sim_time": 78.1,
+   "wall_time": 51.2,
+   "timeout": false,
+   "log": [
+    {
+     "label": "sort:w0",
+     "result": "ok",
+     "src": "handoff",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "sort:b0",
+     "result": "ok",
+     "src": "handoff",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "sort:w1",
+     "result": "ok",
+     "src": "handoff",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "sort:w2",
+     "result": "ok",
+     "src": "handoff",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "sort:w3",
+     "result": "ok",
+     "src": "handoff",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "sort:w4",
+     "result": "ok",
+     "src": "handoff",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    }
+   ],
+   "info": {
+    "task": "sort",
+    "is_grasped": 0.0,
+    "n_handed": 6,
+    "n_total": 6,
+    "player_done": true,
+    "n_disturbed": 0,
+    "success": true,
+    "n_ok": 6,
+    "n_target": 6,
+    "n_fallen": 0,
+    "n_dropped": 0,
+    "piece_where": {
+     "w_P1": "slot:w1",
+     "w_P2": "slot:w4",
+     "w_P6": "board",
+     "w_P8": "slot:w3",
+     "w_R1": "slot:w2",
+     "w_R2": "board",
+     "w_N1": "board",
+     "w_N2": "slot:w0",
+     "w_B2": "board",
+     "w_K": "board",
+     "b_P1": "board",
+     "b_P2": "board",
+     "b_P6": "board",
+     "b_R1": "board",
+     "b_N1": "board",
+     "b_N2": "board",
+     "b_B2": "slot:b0",
+     "b_K": "board"
+    },
+    "energy_norm": 2.04885205874174,
+    "action_delta_norm": 0.0
+   }
+  }
+ ]
+}
