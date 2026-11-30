@@ -5,7 +5,7 @@
   "cameras": false,
   "v1": true,
   "setup_kinds": "",
-  "workers": 3,
+  "workers": 5,
   "max_time": 900.0,
   "out": ""
  },
@@ -26,7 +26,7 @@
    "n_fallen": 0,
    "n_dropped": 0,
    "sim_time": 303.3,
-   "wall_time": 228.9,
+   "wall_time": 200.5,
    "timeout": false,
    "log": [
     {
@@ -310,7 +310,7 @@
    "n_fallen": 0,
    "n_dropped": 0,
    "sim_time": 302.8,
-   "wall_time": 230.9,
+   "wall_time": 203.2,
    "timeout": false,
    "log": [
     {
@@ -594,7 +594,7 @@
    "n_fallen": 0,
    "n_dropped": 0,
    "sim_time": 305.0,
-   "wall_time": 227.9,
+   "wall_time": 202.4,
    "timeout": false,
    "log": [
     {
@@ -878,7 +878,7 @@
    "n_fallen": 0,
    "n_dropped": 0,
    "sim_time": 303.9,
-   "wall_time": 224.0,
+   "wall_time": 200.1,
    "timeout": false,
    "log": [
     {
@@ -1162,7 +1162,7 @@
    "n_fallen": 0,
    "n_dropped": 0,
    "sim_time": 303.8,
-   "wall_time": 225.3,
+   "wall_time": 203.4,
    "timeout": false,
    "log": [
     {

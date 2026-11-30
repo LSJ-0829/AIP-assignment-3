@@ -14,7 +14,7 @@
   "success": 5,
   "success_rate": 1.0,
   "piece_rate": 1.0,
-  "mean_sim_time": 122.3
+  "mean_sim_time": 125.0
  },
  "episodes": [
   {
@@ -25,8 +25,8 @@
    "n_target": 13,
    "n_fallen": 0,
    "n_dropped": 0,
-   "sim_time": 130.4,
-   "wall_time": 88.0,
+   "sim_time": 133.1,
+   "wall_time": 75.4,
    "timeout": false,
    "log": [
     {
@@ -161,8 +161,8 @@
    "n_target": 10,
    "n_fallen": 0,
    "n_dropped": 0,
-   "sim_time": 102.4,
-   "wall_time": 70.3,
+   "sim_time": 105.0,
+   "wall_time": 60.3,
    "timeout": false,
    "log": [
     {
@@ -276,8 +276,8 @@
    "n_target": 13,
    "n_fallen": 0,
    "n_dropped": 0,
-   "sim_time": 132.3,
-   "wall_time": 91.7,
+   "sim_time": 134.9,
+   "wall_time": 78.9,
    "timeout": false,
    "log": [
     {
@@ -414,8 +414,8 @@
    "n_target": 13,
    "n_fallen": 0,
    "n_dropped": 0,
-   "sim_time": 129.9,
-   "wall_time": 93.8,
+   "sim_time": 132.5,
+   "wall_time": 80.6,
    "timeout": false,
    "log": [
     {
@@ -556,8 +556,8 @@
    "n_target": 12,
    "n_fallen": 0,
    "n_dropped": 0,
-   "sim_time": 116.7,
-   "wall_time": 80.7,
+   "sim_time": 119.3,
+   "wall_time": 71.4,
    "timeout": false,
    "log": [
     {

@@ -5,16 +5,16 @@
   "cameras": false,
   "v1": true,
   "setup_kinds": "",
-  "workers": 3,
+  "workers": 5,
   "max_time": 900.0,
   "out": ""
  },
  "summary": {
   "episodes": 5,
-  "success": 4,
-  "success_rate": 0.8,
-  "piece_rate": 0.984,
-  "mean_sim_time": 119.9
+  "success": 5,
+  "success_rate": 1.0,
+  "piece_rate": 1.0,
+  "mean_sim_time": 120.4
  },
  "episodes": [
   {
@@ -25,8 +25,8 @@
    "n_target": 13,
    "n_fallen": 0,
    "n_dropped": 0,
-   "sim_time": 128.2,
-   "wall_time": 79.8,
+   "sim_time": 130.8,
+   "wall_time": 69.4,
    "timeout": false,
    "log": [
     {
@@ -161,8 +161,8 @@
    "n_target": 10,
    "n_fallen": 0,
    "n_dropped": 0,
-   "sim_time": 97.0,
-   "wall_time": 62.2,
+   "sim_time": 99.6,
+   "wall_time": 54.8,
    "timeout": false,
    "log": [
     {
@@ -276,8 +276,8 @@
    "n_target": 13,
    "n_fallen": 0,
    "n_dropped": 0,
-   "sim_time": 125.1,
-   "wall_time": 80.4,
+   "sim_time": 127.8,
+   "wall_time": 70.8,
    "timeout": false,
    "log": [
     {
@@ -414,8 +414,8 @@
    "n_target": 13,
    "n_fallen": 0,
    "n_dropped": 0,
-   "sim_time": 121.6,
-   "wall_time": 74.4,
+   "sim_time": 124.3,
+   "wall_time": 71.9,
    "timeout": false,
    "log": [
     {
@@ -551,13 +551,13 @@
   {
    "seed": 4,
    "task": "clear",
-   "success": false,
-   "n_ok": 11,
+   "success": true,
+   "n_ok": 12,
    "n_target": 12,
-   "n_fallen": 1,
+   "n_fallen": 0,
    "n_dropped": 0,
-   "sim_time": 127.8,
-   "wall_time": 69.0,
+   "sim_time": 119.7,
+   "wall_time": 65.8,
    "timeout": false,
    "log": [
     {
@@ -618,18 +618,10 @@
     },
     {
      "label": "clear:sq:e4",
-     "result": "drop",
-     "src": "sq:e4"
-    },
-    {
-     "label": "clear:sq:e4",
-     "result": "drop",
-     "src": "sq:e4"
-    },
-    {
-     "label": "clear:sq:e4",
-     "result": "drop",
-     "src": "sq:e4"
+     "result": "ok",
+     "src": "sq:e4",
+     "pitch_src": 90,
+     "pitch_dst": 90
     },
     {
      "label": "clear:sq:g3",
@@ -656,13 +648,13 @@
    "info": {
     "task": "clear",
     "is_grasped": 0.0,
-    "n_board_left": 1,
+    "n_board_left": 0,
     "prefill_ok": true,
     "n_prefill": 2,
-    "success": false,
-    "n_ok": 11,
+    "success": true,
+    "n_ok": 12,
     "n_target": 12,
-    "n_fallen": 1,
+    "n_fallen": 0,
     "n_dropped": 0,
     "piece_where": {
      "w_P1": "slot:w1",
@@ -670,8 +662,8 @@
      "w_P4": "slot:w0",
      "w_P8": "slot:w2",
      "w_R1": "slot:w3",
-     "w_N1": "slot:w7",
-     "w_N2": "board",
+     "w_N1": "slot:w8",
+     "w_N2": "slot:w7",
      "w_B2": "slot:w5",
      "w_K": "slot:w6",
      "b_P1": "slot:b3",

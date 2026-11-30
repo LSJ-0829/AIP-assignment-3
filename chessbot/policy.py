@@ -2,7 +2,7 @@
 
 정책의 입력은 관측(obs)뿐입니다. info는 평가에만 씁니다.
 - 상태 기반(cameras=False): 관절각 + 기물 자세(번호 → 색·종류는 알려짐). 인식이 완벽할 때의 기준 성능.
-- 카메라 기반(cameras=True): 관절각 + 상공 카메라 RGB-D. 기물 위치·색·종류는 perception.detect_pieces.
+- 카메라 기반(cameras=True): 관절각 + 상공 카메라 RGB(+ 보정 때 찍은 빈 작업대 사진). 기물 위치·색·종류는 perception.detect_pieces.
 행동은 control_mode="pd_joint_pos"의 관절 목표각 6개(마지막 = 그리퍼 한쪽 손가락 이동량, m)입니다.
 
 구조
@@ -35,7 +35,8 @@ from so101_nexus.observations import JointPositions
 from chessbot.env import LOOK_DEG, ChessConfig, PiecePoses
 from chessbot.gripper import GRIP_HALF_MAX, angle_to_half_gap, half_gap_to_angle
 from chessbot.kinematics import PAN_AXIS_XY, ArmKinematics, bearing_of
-from chessbot.perception import Detection, OverheadCameraModel, detect_pieces, detections_from_state
+from chessbot.perception import (Detection, OverheadCameraModel, assign_kinds_by_count, detect_pieces,
+                                 detections_from_state)
 from chessbot.scene import COLORS, GRASP_Z, LAYOUT, PIECE_SPECS, ChessLayout, piece_names, start_squares
 
 DEG = math.pi / 180
@@ -84,8 +85,11 @@ def v1_params(**kw) -> PolicyParams:
 
 
 class ChessPolicy:
-    def __init__(self, config: ChessConfig, params: PolicyParams | None = None, control_dt: float = 0.02):
+    def __init__(self, config: ChessConfig, params: PolicyParams | None = None, control_dt: float = 0.02,
+                 background: np.ndarray | None = None):
+        """background: 카메라 모드에서 쓰는 빈 작업대 상공 사진(보정 때 한 번 찍음, env.capture_background)."""
         self.cfg = config
+        self.background = background
         self.task = config.task
         self.L: ChessLayout = config.layout or LAYOUT
         self.p = params or PolicyParams()
@@ -114,6 +118,9 @@ class ChessPolicy:
         self.idle = False
         self.log: list[dict] = []  # 집기·놓기 기록(평가·실패 분석용)
         self.next_slot = {c: 0 for c in COLORS}
+        self.game_over = False  # clear 시작 신호(운영자의 '게임 끝' 입력)
+        self.last_scan: list[Detection] = []  # 마지막으로 본 인식 결과(영상 표시용)
+        self.waiting_for: str | None = None  # 지금 기다리는 외부 입력(영상 자막·실물 화면 표시용)
 
     def act(self, obs) -> np.ndarray:
         self.obs = obs
@@ -139,7 +146,10 @@ class ChessPolicy:
 
     def scan(self) -> list[Detection]:
         if self.cameras:
-            return detect_pieces(self.obs["overhead"], self.obs["overhead_depth"], self.cam, self.L)
+            if self.background is None:
+                raise RuntimeError("카메라 모드에는 빈 작업대 사진(background)이 필요합니다")
+            self.last_scan = detect_pieces(self.obs["overhead"], self.background, self.cam, self.L)
+            return self.last_scan
         return detections_from_state(np.asarray(self.obs[self.sl_pieces], dtype=np.float64), self.pieces, self.L)
 
     # ------------------------------------------------------------------ 저수준 실행
@@ -463,8 +473,17 @@ class ChessPolicy:
             yield from self.go_look()
 
     # ------------------------------------------------------------------ 태스크 2: 판 위 기물 회수
+    def notify_game_over(self) -> None:
+        """운영자가 '게임 끝'을 알림(실물: 키 입력, 시뮬레이션: rollout이 config.game_over_at에 부름). clear를 시작합니다."""
+        self.game_over = True
+
     def _clear_flow(self) -> Generator:
         yield from self.go_look()
+        # 게임이 끝났다는 입력을 받을 때까지 판을 건드리지 않고 관측 자세로 기다림
+        while not self.game_over:
+            self.waiting_for = "game_over"
+            yield self._action()
+        self.waiting_for = None
         self.next_slot = self._count_slots(self.scan())
         fails: dict[str, int] = {}
         while True:
@@ -500,6 +519,10 @@ class ChessPolicy:
         stored.sort(key=lambda d: (COLORS.index(d.place[5]), int(d.place[6:])))
         free = {(c, k): start_squares(c, k) for c in COLORS for k in PIECE_SPECS}
         occupied = {d.place[3:] for d in dets if d.place.startswith("sq:")}
+        # 카메라 인식: 색마다 '남은 시작 칸 수 = 그 종류 기물 수'라는 개수 제약으로 종류를 다시 배정(분류기 점수 합 최대)
+        for c in COLORS:
+            counts = {k: sum(s not in occupied for s in start_squares(c, k)) for k in PIECE_SPECS}
+            assign_kinds_by_count([d for d in stored if d.color == c], counts)
         plan = []
         for d in stored:
             sqs = [s for s in free[(d.color, d.kind)] if s not in occupied]

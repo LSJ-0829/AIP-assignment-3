@@ -26,7 +26,7 @@
    "n_fallen": 0,
    "n_dropped": 0,
    "sim_time": 312.0,
-   "wall_time": 239.4,
+   "wall_time": 204.0,
    "timeout": false,
    "log": [
     {
@@ -310,7 +310,7 @@
    "n_fallen": 0,
    "n_dropped": 0,
    "sim_time": 311.8,
-   "wall_time": 239.8,
+   "wall_time": 206.7,
    "timeout": false,
    "log": [
     {
@@ -594,7 +594,7 @@
    "n_fallen": 0,
    "n_dropped": 0,
    "sim_time": 309.5,
-   "wall_time": 242.4,
+   "wall_time": 207.6,
    "timeout": false,
    "log": [
     {
@@ -878,7 +878,7 @@
    "n_fallen": 0,
    "n_dropped": 0,
    "sim_time": 310.0,
-   "wall_time": 241.8,
+   "wall_time": 205.4,
    "timeout": false,
    "log": [
     {
@@ -1162,7 +1162,7 @@
    "n_fallen": 0,
    "n_dropped": 0,
    "sim_time": 311.1,
-   "wall_time": 242.3,
+   "wall_time": 207.8,
    "timeout": false,
    "log": [
     {

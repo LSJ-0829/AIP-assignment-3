@@ -22,7 +22,7 @@ SO101-Nexus 0.8.1의 MuJoCo 기본 환경(SO101NexusMuJoCoBaseEnv)을 상속합�
 관측
 - 상태 기반(기본, cameras=False): 관절각·관절 속도·손끝 자세·잡힘 + 기물 32개의 자세(PiecePoses, 7x32).
   기물 번호 → (색, 종류)는 scene.piece_names() 순서로 알려져 있다고 봅니다(정답 인식, 비교 기준).
-- 카메라 기반(cameras=True): 관절각(6)과 상공 카메라 RGB-D, 손목 카메라 RGB만. 기물 위치·색·종류는
+- 카메라 기반(cameras=True): 관절각(6)과 상공 카메라 RGB, 손목 카메라 RGB만(모든 카메라는 RGB, 깊이 없음). 기물 위치·색·종류는
   chessbot.perception이 상공 카메라로 판별합니다(실제 로봇과 같은 입력).
 """
 
@@ -85,8 +85,10 @@ class ChessConfig(EnvironmentConfig):
     prefill_max: clear에서 보관 줄에 미리 있는 말 수의 최댓값(색마다)
     setup_kinds: setup에서 한 색당 배치할 종류 목록(기본 16개 전부). 빨리 돌릴 때 줄여 씁니다.
     handoff_delay: 인계 위치가 비고 손이 떠난 뒤 플레이어가 다음 말을 놓기까지 시간(s)
+    game_over_at: clear에서 운영자가 '게임 끝' 입력을 주는 시각(s). 정책은 이 입력을 받을 때까지 관측 자세로
+        기다립니다(실물에서는 키 입력 등으로 ChessPolicy.notify_game_over()를 부름). rollout이 이 시각에 전달합니다.
     place_tol / upright_tol_deg: 자리 허용 오차(m), 세워짐 허용 기울기
-    cameras: 카메라 관측(상공 RGB-D + 손목 RGB) 사용
+    cameras: 카메라 관측(상공 RGB + 손목 RGB) 사용
     camera_hz: 카메라 프레임 속도
     """
 
@@ -100,6 +102,7 @@ class ChessConfig(EnvironmentConfig):
         prefill_max: int = 5,
         setup_kinds: tuple[str, ...] | None = None,
         handoff_delay: float = 1.0,
+        game_over_at: float = 3.0,
         place_tol: float = 0.007,
         upright_tol_deg: float = 15.0,
         static_lin: float = 0.01,
@@ -128,6 +131,7 @@ class ChessConfig(EnvironmentConfig):
         self.prefill_max = prefill_max
         self.setup_kinds = setup_kinds
         self.handoff_delay = handoff_delay
+        self.game_over_at = game_over_at
         self.place_tol = place_tol
         self.upright_tol_deg = upright_tol_deg
         self.static_lin = static_lin
@@ -196,7 +200,6 @@ class ChessTidyEnv(SO101NexusMuJoCoBaseEnv):
             self.observation_space = gym.spaces.Dict({
                 "state": gym.spaces.Box(-np.inf, np.inf, shape=(6,), dtype=np.float32),
                 "overhead": gym.spaces.Box(0, 255, shape=(h, w, 3), dtype=np.uint8),
-                "overhead_depth": gym.spaces.Box(0, np.inf, shape=(h, w), dtype=np.float32),
                 "wrist_camera": gym.spaces.Box(0, 255, shape=(wh, ww, 3), dtype=np.uint8),
             })
         # 에피소드 상태
@@ -359,17 +362,27 @@ class ChessTidyEnv(SO101NexusMuJoCoBaseEnv):
             self._cam_renderers[key] = r
         return r
 
-    def render_overhead(self) -> tuple[np.ndarray, np.ndarray]:
-        """상공 카메라 RGB(uint8)와 깊이(m, 카메라 광축 방향 거리)."""
+    def render_overhead(self) -> np.ndarray:
+        """상공 카메라 RGB(uint8). 깊이는 쓰지 않습니다(실물 카메라가 RGB만)."""
         w, h = self.config.layout.overhead_size
         r = self._renderer_for("overhead", w, h)
         r.update_scene(self.data, camera=self._overhead_id)
-        rgb = r.render().copy()
-        r.enable_depth_rendering()
-        r.update_scene(self.data, camera=self._overhead_id)
-        depth = r.render().astype(np.float32).copy()
-        r.disable_depth_rendering()
-        return rgb, depth
+        return r.render().copy()
+
+    def capture_background(self) -> np.ndarray:
+        """'빈 작업대 사진': 기물을 모두 치우고 팔을 관측 자세(LOOK)에 둔 상공 사진. 실물에서는 카메라 보정 때
+        한 번 찍어 두는 사진에 해당합니다. 시뮬레이션 상태는 원래대로 되돌립니다."""
+        qpos, qvel = self.data.qpos.copy(), self.data.qvel.copy()
+        for i in range(len(self.pieces)):
+            self._park(i)
+        look = np.radians(np.array(LOOK_DEG))
+        qadr = [self.model.jnt_qposadr[self.model.actuator_trnid[k, 0]] for k in range(5)]
+        self.data.qpos[qadr] = look
+        mujoco.mj_forward(self.model, self.data)
+        img = self.render_overhead()
+        self.data.qpos[:], self.data.qvel[:] = qpos, qvel
+        mujoco.mj_forward(self.model, self.data)
+        return img
 
     def render_wrist(self) -> np.ndarray:
         w, h = self.config.wrist_size
@@ -382,8 +395,7 @@ class ChessTidyEnv(SO101NexusMuJoCoBaseEnv):
             return super()._get_obs()
         every = max(1, round(1.0 / (self.config.camera_hz * self.control_dt)))
         if self._frame_count % every == 0 or not self._last_frames:
-            rgb, depth = self.render_overhead()
-            self._last_frames = {"overhead": rgb, "overhead_depth": depth, "wrist_camera": self.render_wrist()}
+            self._last_frames = {"overhead": self.render_overhead(), "wrist_camera": self.render_wrist()}
             self._frame_time = float(self.data.time)
         self._frame_count += 1
         self._privileged_state = self._compute_obs_components()

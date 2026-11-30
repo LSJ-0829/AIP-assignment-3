@@ -25,11 +25,14 @@ def run_episode(config: ChessConfig, seed: int, params: PolicyParams | None = No
     own = env is None
     env = env or make_env(config, render=frame_cb is not None)
     obs, info = env.reset(seed=seed)
-    pol = ChessPolicy(config, params, control_dt=env.control_dt)
+    background = env.capture_background() if config.cameras else None  # 보정 때 찍는 빈 작업대 사진
+    pol = ChessPolicy(config, params, control_dt=env.control_dt, background=background)
     t0 = time.time()
     steps = 0
     idle_after_done = 0
     while True:
+        if config.task == "clear" and not pol.game_over and steps * env.control_dt >= config.game_over_at:
+            pol.notify_game_over()  # 운영자의 '게임 끝' 입력
         action = pol.act(obs)
         obs, _, _, _, info = env.step(action)
         steps += 1

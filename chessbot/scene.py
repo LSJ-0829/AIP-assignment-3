@@ -250,15 +250,16 @@ def build_scene_xml(robot_xml_path: str, scene_option_xml: str, layout: ChessLay
   <visual>
     <global offwidth="1280" offheight="960"/>
     <quality shadowsize="4096"/>
-    <headlight ambient="0.25 0.25 0.25" diffuse="0.30 0.30 0.30" specular="0.05 0.05 0.05"/>
+    <!-- 노출: 밝은 칸·흰 기물이 255로 포화되지 않게(포화되면 흰 칸 위 흰 기물이 RGB 사진에서 사라짐) -->
+    <headlight ambient="0.18 0.18 0.18" diffuse="0.22 0.22 0.22" specular="0.05 0.05 0.05"/>
   </visual>
   <asset>
     <texture name="wood" type="2d" builtin="flat" rgb1="0.62 0.50 0.38" width="64" height="64"/>
     <material name="tabletop" rgba="0.66 0.55 0.42 1"/>
   </asset>
   <worldbody>
-    <light name="top" pos="0.2 0 1.2" dir="0 0 -1" diffuse="0.40 0.40 0.40" castshadow="true"/>
-    <light name="side" pos="-0.4 0.5 0.9" dir="0.5 -0.5 -0.8" diffuse="0.25 0.25 0.25" castshadow="false"/>
+    <light name="top" pos="0.2 0 1.2" dir="0 0 -1" diffuse="0.30 0.30 0.30" castshadow="true"/>
+    <light name="side" pos="-0.4 0.5 0.9" dir="0.5 -0.5 -0.8" diffuse="0.18 0.18 0.18" castshadow="false"/>
     <geom name="table" type="plane" size="1.2 1.2 0.01" material="tabletop" friction="0.6 0.005 0.0001"/>
     <camera name="overhead" pos="{cx} {cy} {cz}" xyaxes="0 -1 0 1 0 0" fovy="{L.overhead_fovy}"
       resolution="{w} {h}"/>

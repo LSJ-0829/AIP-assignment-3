@@ -14,7 +14,7 @@
   "success": 3,
   "success_rate": 0.6,
   "piece_rate": 0.988,
-  "mean_sim_time": 455.9
+  "mean_sim_time": 473.0
  },
  "episodes": [
   {
@@ -25,8 +25,8 @@
    "n_target": 32,
    "n_fallen": 0,
    "n_dropped": 0,
-   "sim_time": 440.3,
-   "wall_time": 676.5,
+   "sim_time": 467.9,
+   "wall_time": 613.4,
    "timeout": false,
    "log": [
     {
@@ -226,6 +226,18 @@
      "pitch_dst": 90
     },
     {
+     "label": "setup:g1",
+     "result": "fix",
+     "err_mm": 4.9
+    },
+    {
+     "label": "setup:g1:fix",
+     "result": "ok",
+     "src": "sq:g1",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
      "label": "setup:c1",
      "result": "ok",
      "src": "slot:w9",
@@ -247,6 +259,18 @@
      "pitch_dst": 90
     },
     {
+     "label": "setup:d1",
+     "result": "fix",
+     "err_mm": 4.6
+    },
+    {
+     "label": "setup:d1:fix",
+     "result": "ok",
+     "src": "sq:d1",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
      "label": "setup:e1",
      "result": "ok",
      "src": "slot:w15",
@@ -256,7 +280,7 @@
     {
      "label": "setup:e1",
      "result": "fix",
-     "err_mm": 6.0
+     "err_mm": 5.6
     },
     {
      "label": "setup:e1:fix",
@@ -321,8 +345,8 @@
    "n_target": 32,
    "n_fallen": 0,
    "n_dropped": 0,
-   "sim_time": 451.9,
-   "wall_time": 692.0,
+   "sim_time": 465.7,
+   "wall_time": 611.8,
    "timeout": false,
    "log": [
     {
@@ -480,6 +504,18 @@
      "pitch_dst": 90
     },
     {
+     "label": "setup:h1",
+     "result": "fix",
+     "err_mm": 5.8
+    },
+    {
+     "label": "setup:h1:fix",
+     "result": "ok",
+     "src": "sq:h1",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
      "label": "setup:c2",
      "result": "ok",
      "src": "slot:w8",
@@ -515,21 +551,21 @@
      "pitch_dst": 90
     },
     {
-     "label": "setup:g1",
+     "label": "setup:b1",
+     "result": "fix",
+     "err_mm": 5.7
+    },
+    {
+     "label": "setup:b1:fix",
      "result": "ok",
-     "src": "slot:w12",
+     "src": "sq:b1",
      "pitch_src": 90,
      "pitch_dst": 90
     },
     {
      "label": "setup:g1",
-     "result": "fix",
-     "err_mm": 4.6
-    },
-    {
-     "label": "setup:g1:fix",
      "result": "ok",
-     "src": "sq:g1",
+     "src": "slot:w12",
      "pitch_src": 90,
      "pitch_dst": 90
     },
@@ -564,7 +600,7 @@
     {
      "label": "setup:e1",
      "result": "fix",
-     "err_mm": 5.8
+     "err_mm": 6.2
     },
     {
      "label": "setup:e1:fix",
@@ -629,8 +665,8 @@
    "n_target": 32,
    "n_fallen": 0,
    "n_dropped": 0,
-   "sim_time": 481.3,
-   "wall_time": 723.8,
+   "sim_time": 504.9,
+   "wall_time": 646.1,
    "timeout": false,
    "log": [
     {
@@ -755,7 +791,7 @@
     {
      "label": "setup:a2",
      "result": "fix",
-     "err_mm": 6.2
+     "err_mm": 6.3
     },
     {
      "label": "setup:a2:fix",
@@ -795,7 +831,7 @@
     {
      "label": "setup:a1",
      "result": "fix",
-     "err_mm": 4.2
+     "err_mm": 5.7
     },
     {
      "label": "setup:a1:fix",
@@ -842,7 +878,7 @@
     {
      "label": "setup:e2",
      "result": "fix",
-     "err_mm": 6.6
+     "err_mm": 5.7
     },
     {
      "label": "setup:e2:fix",
@@ -866,6 +902,18 @@
      "pitch_dst": 90
     },
     {
+     "label": "setup:g1",
+     "result": "fix",
+     "err_mm": 4.3
+    },
+    {
+     "label": "setup:g1:fix",
+     "result": "ok",
+     "src": "sq:g1",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
      "label": "setup:c1",
      "result": "ok",
      "src": "slot:w6",
@@ -876,6 +924,18 @@
      "label": "setup:f1",
      "result": "ok",
      "src": "slot:w8",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "setup:f1",
+     "result": "fix",
+     "err_mm": 5.0
+    },
+    {
+     "label": "setup:f1:fix",
+     "result": "ok",
+     "src": "sq:f1",
      "pitch_src": 90,
      "pitch_dst": 90
     },
@@ -896,7 +956,7 @@
     {
      "label": "setup:e1",
      "result": "fix",
-     "err_mm": 5.5
+     "err_mm": 5.8
     },
     {
      "label": "setup:e1:fix",
@@ -961,8 +1021,8 @@
    "n_target": 32,
    "n_fallen": 1,
    "n_dropped": 0,
-   "sim_time": 446.4,
-   "wall_time": 680.7,
+   "sim_time": 459.5,
+   "wall_time": 598.7,
    "timeout": false,
    "log": [
     {
@@ -1114,8 +1174,8 @@
      "label": "setup:h1",
      "result": "ok",
      "src": "slot:w15",
-     "pitch_src": 80,
-     "pitch_dst": 80
+     "pitch_src": 90,
+     "pitch_dst": 90
     },
     {
      "label": "setup:c2",
@@ -1162,7 +1222,7 @@
     {
      "label": "setup:g1",
      "result": "fix",
-     "err_mm": 4.5
+     "err_mm": 4.8
     },
     {
      "label": "setup:g1:fix",
@@ -1193,6 +1253,18 @@
      "pitch_dst": 90
     },
     {
+     "label": "setup:e1",
+     "result": "fix",
+     "err_mm": 4.6
+    },
+    {
+     "label": "setup:e1:fix",
+     "result": "ok",
+     "src": "sq:e1",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
      "label": "setup:d1",
      "result": "ok",
      "src": "slot:w6",
@@ -1202,7 +1274,7 @@
     {
      "label": "setup:d1",
      "result": "fix",
-     "err_mm": 7.4
+     "err_mm": 7.6
     },
     {
      "label": "setup:d1:fix",
@@ -1265,10 +1337,10 @@
    "success": false,
    "n_ok": 31,
    "n_target": 32,
-   "n_fallen": 1,
+   "n_fallen": 0,
    "n_dropped": 0,
-   "sim_time": 459.6,
-   "wall_time": 703.5,
+   "sim_time": 467.0,
+   "wall_time": 613.2,
    "timeout": false,
    "log": [
     {
@@ -1317,6 +1389,18 @@
      "label": "setup:e8",
      "result": "ok",
      "src": "slot:b6",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "setup:e8",
+     "result": "fix",
+     "err_mm": 6.0
+    },
+    {
+     "label": "setup:e8:fix",
+     "result": "ok",
+     "src": "sq:e8",
      "pitch_src": 80,
      "pitch_dst": 80
     },
@@ -1393,7 +1477,7 @@
     {
      "label": "setup:a2",
      "result": "fix",
-     "err_mm": 6.3
+     "err_mm": 7.2
     },
     {
      "label": "setup:a2:fix",
@@ -1501,21 +1585,21 @@
      "pitch_dst": 90
     },
     {
-     "label": "setup:d1",
+     "label": "setup:e1",
+     "result": "fix",
+     "err_mm": 5.9
+    },
+    {
+     "label": "setup:e1:fix",
      "result": "ok",
-     "src": "slot:w15",
+     "src": "sq:e1",
      "pitch_src": 90,
      "pitch_dst": 90
     },
     {
      "label": "setup:d1",
-     "result": "fix",
-     "err_mm": 9.1
-    },
-    {
-     "label": "setup:d1:fix",
      "result": "ok",
-     "src": "sq:d1",
+     "src": "slot:w15",
      "pitch_src": 90,
      "pitch_dst": 90
     }
@@ -1527,7 +1611,7 @@
     "success": false,
     "n_ok": 31,
     "n_target": 32,
-    "n_fallen": 1,
+    "n_fallen": 0,
     "n_dropped": 0,
     "piece_where": {
      "w_P1": "board",

@@ -58,14 +58,19 @@ def main() -> None:
     f_big, f_small = font(22), font(16)
     frames: list[np.ndarray] = []
 
+    bg_cache: dict = {}
+
     def cb(env, pol, info):
         view = env.render("overview")
-        rgb, depth = env.render_overhead()
-        dets = detect_pieces(rgb, depth, cam, cfg.layout)
+        rgb = env.render_overhead()
+        if cfg.cameras:
+            dets = pol.last_scan  # 정책이 관측 자세에서 마지막으로 본 결과(팔이 움직이는 중에는 인식하지 않음)
+        else:
+            dets = detect_pieces(rgb, bg_cache.setdefault("bg", env.capture_background()), cam, cfg.layout)
         oh = Image.fromarray(rgb)
         d = ImageDraw.Draw(oh)
         for det in dets:
-            u, v = cam.project(np.array([det.xy[0], det.xy[1], det.surface + det.height]))
+            u, v = cam.project(np.array([det.xy[0], det.xy[1], det.surface + 0.005]))  # 받침 중심
             col = (255, 140, 0) if det.color == "b" else (40, 90, 255)
             d.ellipse([u - 9, v - 9, u + 9, v + 9], outline=col, width=2)
             d.text((u + 8, v - 18), det.kind, fill=col, font=f_small)
@@ -73,15 +78,17 @@ def main() -> None:
         canvas.paste(Image.fromarray(view), (0, 80))
         canvas.paste(oh, (640, 80))
         dr = ImageDraw.Draw(canvas)
-        dr.text((12, 8), TITLES[a.task] + ("  (카메라 인식)" if a.cameras else "  (상태 기반)"), fill=(255, 255, 255),
+        dr.text((12, 8), TITLES[a.task] + ("  (상공 RGB 카메라 인식)" if a.cameras else "  (상태 기반)"), fill=(255, 255, 255),
                 font=f_big)
         last = pol.log[-1] if pol.log else {}
         status = f"t={env.data.time:5.1f}s   자리 맞춘 기물 {info['n_ok']}/{info['n_target']}   " \
                  f"마지막 동작: {last.get('label', '-')} {last.get('result', '')}"
+        if getattr(pol, "waiting_for", None) == "game_over":
+            status = f"t={env.data.time:5.1f}s   게임 진행 중: 운영자의 '게임 끝' 입력을 기다림"
         if a.task == "sort":
             status += f"   인계 {info['n_handed']}/{info['n_total']}"
         dr.text((12, 44), status, fill=(200, 230, 200), font=f_small)
-        dr.text((652, 84), "상공 카메라 + 인식(파랑=백, 주황=흑 진영)", fill=(255, 255, 255), font=f_small)
+        dr.text((652, 84), "상공 RGB 카메라 + 마지막 인식 결과(파랑=백, 주황=흑, 글자=종류)", fill=(255, 255, 255), font=f_small)
         if info["success"]:
             dr.text((12, 520), "성공", fill=(120, 255, 120), font=f_big)
         frames.append(np.asarray(canvas))
