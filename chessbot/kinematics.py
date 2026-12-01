@@ -147,6 +147,16 @@ class ArmKinematics:
         mujoco.mj_forward(self.model, self.data)
         return any(self.data.contact[i].dist < 0 for i in range(self.data.ncon))
 
+    def path_self_collision(self, qs, grip: float = 0.016, stride: int = 2) -> bool:
+        """궤적 qs 전체에서 로봇 몸체끼리 부딪히는 구간이 있는지 검사합니다(첫·끝 자세 포함)."""
+        qs_list = list(qs)
+        if not qs_list:
+            return False
+        idxs = list(range(0, len(qs_list), max(1, stride)))
+        if idxs[-1] != len(qs_list) - 1:
+            idxs.append(len(qs_list) - 1)
+        return any(self.self_collision(qs_list[i], grip=grip) for i in idxs)
+
     def reachable(self, pos, pitch, roll=0.0, pos_tol=0.003, rot_tol=0.03) -> bool:
         _, ep, er = self.solve_global(pos, pitch, roll)
         return ep < pos_tol and er < rot_tol

@@ -28,7 +28,7 @@ from chessbot.wrist_servo import (OPEN_HALF, STANDOFF, WristServo, detect_heads,
                                   track_patch)
 
 SQUARE = "d5"
-PITCHES = (70, 80, 60, 50)
+PITCHES = (90, 80, 70, 60, 50)
 
 
 def pose_at(pol: ChessPolicy, pitch_deg: float) -> TcpPose:

@@ -46,12 +46,28 @@ def random_scene(env, rng: np.random.Generator, fill: float) -> None:
     mujoco.mj_forward(env.model, env.data)
 
 
+def packed_setup_scene(env, rng: np.random.Generator) -> None:
+    """setup 태스크처럼 흑·백 보관 줄 32칸(26 mm 간격)을 모두 채운 밀집 장면을 만듭니다."""
+    L = env.config.layout
+    for c in ("w", "b"):
+        ids = [i for i, (_, col, _) in enumerate(env.pieces) if col == c]
+        rng.shuffle(ids)
+        for slot, i in enumerate(ids):
+            x, y = L.slot_xy(c, slot)
+            env._put(int(i), x + rng.uniform(-0.002, 0.002), y + rng.uniform(-0.002, 0.002),
+                     yaw=rng.uniform(-math.pi, math.pi))
+    mujoco.mj_forward(env.model, env.data)
+
+
 def collect(env, bg, cam, n_scenes: int, seed: int, fill: float):
     rng = np.random.default_rng(seed)
     X, y, yaw, stats = [], [], [], {"gt": 0, "found": 0, "miss": 0, "false": 0, "pos_err": [], "color_ok": 0}
     g = _geometry(cam, env.config.layout)
-    for _ in range(n_scenes):
-        random_scene(env, rng, fill)
+    for sc_i in range(n_scenes):
+        if sc_i % 2 == 0:
+            random_scene(env, rng, fill)
+        else:
+            packed_setup_scene(env, rng)
         rgb = env.render_tripod()
         found, mask = find_pieces(rgb, bg, cam, env.config.layout)
         gt = []

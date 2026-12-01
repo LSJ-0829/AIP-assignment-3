@@ -29,29 +29,33 @@ from chessbot.perception import KindClassifier  # noqa: E402
 from chessbot.policy import ChessPolicy  # noqa: E402
 from chessbot.rollout import make_env  # noqa: E402
 from chessbot.wrist import DEFAULT_WRIST_CLASSIFIER, wrist_features  # noqa: E402
-from train_kind_classifier import random_scene  # noqa: E402
+from train_kind_classifier import packed_setup_scene, random_scene  # noqa: E402
 
 
 def collect(env, pol, n_scenes: int, seed: int, fill: float):
     rng = np.random.default_rng(seed)
     qadr = [env.model.jnt_qposadr[env.model.actuator_trnid[k, 0]] for k in range(5)]
     X, y = [], []
-    for _ in range(n_scenes):
-        random_scene(env, rng, fill)
+    for sc_i in range(n_scenes):
+        if sc_i % 2 == 0:
+            random_scene(env, rng, fill)
+        else:
+            packed_setup_scene(env, rng)
         for i in range(len(env.pieces)):
             p = env.piece_pose(i)
             if p[0] < -0.2:
                 continue
             surf = env.config.layout.surface_z(p[0], p[1])
-            pol.pose = None
-            pose = pol.inspect_pose(p[:2], surf)
-            if pose is None:
-                continue
-            q = pol.reachable(pose.pos, pose.pitch, pose.roll)
-            env.data.qpos[qadr] = q
-            mujoco.mj_forward(env.model, env.data)
-            X.append(wrist_features(env.render_wrist()))
-            y.append(env.pieces[i][2])
+            for dx in (np.zeros(2), rng.uniform(-0.005, 0.005, size=2)):
+                pol.pose = None
+                pose = pol.inspect_pose(p[:2] + dx, surf)
+                if pose is None:
+                    continue
+                q = pol.reachable(pose.pos, pose.pitch, pose.roll)
+                env.data.qpos[qadr] = q
+                mujoco.mj_forward(env.model, env.data)
+                X.append(wrist_features(env.render_wrist()))
+                y.append(env.pieces[i][2])
     return np.array(X), np.array(y)
 
 

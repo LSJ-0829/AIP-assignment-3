@@ -48,6 +48,7 @@ def main() -> None:
     a = ap.parse_args()
 
     cfg = RealConfig.load()
+    cfg.apply_perception()
     scale = a.speed or cfg.speed_scale
     base = PolicyParams()
     params = replace(base, speed=base.speed * scale, slow_speed=base.slow_speed * scale,
@@ -65,6 +66,10 @@ def main() -> None:
         pol.classifier = KindClassifier.load(TRIPOD_CLF)
     if WRIST_CLF.exists():
         pol.wrist_classifier = KindClassifier.load(WRIST_CLF)
+    pol.realign = True
+    from chessbot.wrist_servo import WristServo
+    pol.servo = None if a.no_wrist else WristServo.load()
+    print("손목 위치 조정:", "켬" if pol.servo else "끔(보정 파일 없음 또는 --no-wrist)")
     print("분류기:", "실물" if TRIPOD_CLF.exists() else "시뮬레이션(실물 자료로 다시 학습 권장)")
 
     tri = RemoteCamera(cfg.tripod_url)

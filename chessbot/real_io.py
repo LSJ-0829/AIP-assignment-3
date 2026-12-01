@@ -45,6 +45,17 @@ class RealConfig:
     # 관절 영점 보정(도): 실물 각 = 시뮬레이션 각 + offset. 자세 점검(real_setup.py pose)에서 손끝이 어긋나면 고침
     joint_offsets_deg: list = field(default_factory=lambda: [0.0, 0.0, 0.0, 0.0, 0.0])
     speed_scale: float = 0.3  # 정책 속도 배율(실물은 천천히: 손끝 4.5 cm/s, 관절 0.3 rad/s)
+    # 삼각대 사진과 빈 작업대 사진의 차이 기준(0~255). 실물은 카메라가 1~2 px 흔들려 판 테두리가 차이로 잡히므로
+    # 시뮬레이션(8)보다 높게. 조명 변화는 넓게 흐린 밝기 비(local_gain_sigma px)로 맞춤.
+    # 2026-12-01 실물 사진 시험: 12 / 60에서 판 위 기물 6개 모두(칸 경계로 밀린 폰 포함), 헛검출 1개.
+    diff_threshold: float = 12.0
+    local_gain_sigma: float = 60.0
+
+    def apply_perception(self) -> None:
+        """실물 인식 설정을 perception 모듈에 적용."""
+        import chessbot.perception as P
+        P.DIFF_THRESHOLD = self.diff_threshold
+        P.LOCAL_GAIN_SIGMA = self.local_gain_sigma
 
     @classmethod
     def load(cls, path: Path = REAL_CONFIG) -> RealConfig:

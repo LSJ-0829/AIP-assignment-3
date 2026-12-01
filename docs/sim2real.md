@@ -102,3 +102,54 @@ python scripts/record_rollout.py --task clear --seed 0 --cameras --speed 2
 주의: `models/kind_classifier.npz`는 이전(상공) 카메라로 학습한 것이라 특징 크기가 달라 자동으로 쓰지 않습니다(위 명령으로
 다시 학습). README 1장의 결과표도 바뀌기 전 배치의 값입니다. `scripts/draw_layout.py`(배치 그림)는 아직 이전 상공 카메라 값을
 써서 고쳐야 합니다.
+
+
+## 8. 2026-12-02 추가: 실물 집기 위치 보정
+
+실물에서 d2 폰을 a2로 옮기려 했을 때 집게가 폰의 e파일 쪽으로 치우쳐 내려가 폰을 밀었습니다(3번, 폰이 d2/d3 경계로 밀림).
+칸 중심(배치 좌표)을 그대로 집는 대신, 실제 기물 위치를 보고 집도록 했습니다.
+
+1. **삼각대로 실제 받침 위치 찾기**: `pick_test.py <칸> <종류> --locate` — 팔이 대기 자세일 때 삼각대 사진에서 칸 근처
+   2 cm 안의 같은 색 기물을 찾아(`perception.nearest_detection`) 그 받침 위치를 집습니다. 태스크(`run_real.py`)는
+   원래 인식 위치로 집습니다.
+2. **삼각대가 밀려도 인식**: 실물 사진에서 삼각대가 약 9 mm(판 꼭짓점 10 px) 밀려 빈 작업대 사진과 맞지 않아 헛검출이
+   많았습니다. 인식할 때마다 지금 사진을 판에 다시 정렬하고 빈 작업대 사진을 지금 시점으로 옮깁니다
+   (`perception.register_to_current`, 정책 `realign=True`, `pick_test --locate`, `real_setup.py scan`).
+3. **조명 변화**: 판 밖 책상 밝기가 바뀌어 보관 칸에 헛검출 → 넓게 흐린 밝기 비로 빈 작업대 사진을 맞춤
+   (`LOCAL_GAIN_SIGMA`, 실물 60 px). 차이 기준 12. 저장된 실물 사진 시험: 판 위 기물 6개 모두(경계로 밀린 폰 포함),
+   헛검출 1개(이전: 헛검출 12개, 폰 놓침).
+4. **손목 카메라 위치 조정**: 집기 직전 기물 위에 멈춰 손목 사진에서 머리 원을 찾고 손을 옮김(`wrist_servo`, 이전 프레임
+   조각 추적으로 원이 받침↔머리로 튀는 것 방지). `pick_test.py`와 `run_real.py`에서 보정 파일
+   (`outputs/real/wrist_servo.json`)이 있으면 켜짐. 수직(90도) 보정은 아직 안 함 → 폰을 손 아래 두고
+   `wrist_servo_cal.py hover` / `measure` 다시 실행 필요.
+5. **쥔 뒤 손목 카메라로 확인**(`visual_grasp_check`, `wrist.wrist_has_piece`): 집게 사이에 기물이 보이는지로 빈손 판단.
+
+### 시뮬레이션 상태(v3 정책, seed 0~4, 실물 배치·삼각대 시점)
+
+| 태스크 | 상태 기반 | 삼각대 카메라 |
+|---|---|---|
+| sort | 5/5 | 5/5 |
+| clear | 5/5 | 5/5 |
+| setup | 5/5 | 0/5 (기물 90.6 %) |
+
+삼각대 시점 종류 분류기(수직 평면 조각): 종류 98.3 %, 색 98.4 %, 위치 오차 평균 2.3 mm(95 % 5.2 mm).
+원본: `outputs/eval_*_v3_0-4.json`, `outputs/kind_classifier_report.txt`, 섭동 시험 `scripts/stress_test.py`.
+
+### 다음 실물 시험 순서
+
+```bash
+python scripts/real_setup.py camera && python scripts/real_setup.py background   # 삼각대를 옮겼으면
+python scripts/wrist_servo_cal.py hover && python scripts/wrist_servo_cal.py measure   # 90도 포함 다시 보정
+python scripts/pick_test.py d2 P --color b --to a2 --locate                          # 실제 위치 + 손목 조정
+```
+
+## 9. 검토 중: VLA 학습 (아직 코드 없음)
+
+실물 체스말 집기가 아직 불안정합니다(판 위치·관절 영점 보정 잔차 4~8 mm, 기울여 잡는 먼 칸에서 집게가 기물을 밀어냄,
+칸 중심에서 벗어난 기물). 지금의 '인식 → IK → 상태 기계' 정책을 계속 고치는 것과 함께, 집기 동작을 시연 데이터로
+배우는 **VLA(Vision-Language-Action) 학습**을 검토하고 있습니다.
+
+- 후보: lerobot에 들어 있는 SmolVLA 등. 입력은 삼각대·손목 RGB와 관절값, 출력은 관절 행동.
+- 데이터: 리더 팔 원격 조작(`lerobot-record`)으로 '이 칸의 이 말을 집어 저 칸에 놓기' 시연을 모음. 지금 정책은
+  어느 말을 어디로 옮길지 정하고(인식·계획), 집기·놓기 동작만 VLA에 맡기는 방식도 고려.
+- 결정 전 확인할 것: 필요한 시연 수와 수집 시간, 학습 환경(GPU), 마감(12/8 최종 발표·12/13 제출)까지의 일정.

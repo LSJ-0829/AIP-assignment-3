@@ -58,3 +58,31 @@ def default_wrist_classifier() -> KindClassifier | None:
             return None
         _CACHE[key] = KindClassifier.load(DEFAULT_WRIST_CLASSIFIER)
     return _CACHE[key]
+
+
+def wrist_has_piece(rgb: np.ndarray, color: str | None = None) -> tuple[bool, float]:
+    """손목 카메라로 집게 끝에 기물이 실제로 잡혀 있는지 닫힌 루프 확인.
+
+    집게가 닫힌 상태에서 두 검정 집게 사이 중앙(320x240 기준 x=152..168, y=202..238)을 봅니다.
+    빈손이면 두 검정 집게가 맞닿아 어둡고, 기물을 쥐고 있으면 기물 몸통·받침이 두 집게 사이를 채웁니다.
+    반환: (잡혔는지 여부, 신뢰도 점수 0..1).
+    """
+    h, w = rgb.shape[:2]
+    sx, sy = w / 320.0, h / 240.0
+    x0, x1 = int(round(152 * sx)), int(round(168 * sx))
+    y0, y1 = int(round(202 * sy)), int(round(238 * sy))
+    jaw_gap = rgb[y0:y1, x0:x1].astype(np.float32)
+    if jaw_gap.size == 0:
+        return True, 1.0
+    p90 = float(np.percentile(rgb, 90))
+    thr = max(40.0, min(50.0, 0.28 * p90))
+    bright_frac = float((jaw_gap.max(axis=-1) > thr).mean())
+    if color == "b":
+        cx0, cx1 = int(round(142 * sx)), int(round(178 * sx))
+        cy0, cy1 = int(round(170 * sy)), int(round(238 * sy))
+        cen = rgb[cy0:cy1, cx0:cx1].astype(np.float32)
+        sat = (cen[..., 0] - cen[..., 2]) / np.maximum(cen[..., 0], 1.0)
+        orange_frac = float(((sat > 0.30) & (cen[..., 0] > max(50.0, thr))).mean())
+        score = max(bright_frac, orange_frac)
+        return (bright_frac >= 0.14 or orange_frac >= 0.12), score
+    return bright_frac >= 0.14, bright_frac

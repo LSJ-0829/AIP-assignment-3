@@ -25,42 +25,49 @@
    "n_target": 13,
    "n_fallen": 0,
    "n_dropped": 0,
-   "sim_time": 133.1,
-   "wall_time": 75.4,
+   "sim_time": 131.2,
+   "wall_time": 108.5,
    "timeout": false,
    "log": [
     {
-     "label": "clear:sq:f2",
+     "label": "clear:sq:e8",
      "result": "ok",
-     "src": "sq:f2",
+     "src": "sq:e8",
      "pitch_src": 90,
      "pitch_dst": 90
     },
     {
-     "label": "clear:sq:f3",
+     "label": "clear:sq:d8",
      "result": "ok",
-     "src": "sq:f3",
+     "src": "sq:d8",
      "pitch_src": 90,
      "pitch_dst": 90
     },
     {
-     "label": "clear:sq:h3",
+     "label": "clear:sq:c8",
      "result": "ok",
-     "src": "sq:h3",
+     "src": "sq:c8",
      "pitch_src": 90,
      "pitch_dst": 90
     },
     {
-     "label": "clear:sq:d4",
+     "label": "clear:sq:d6",
      "result": "ok",
-     "src": "sq:d4",
+     "src": "sq:d6",
      "pitch_src": 90,
      "pitch_dst": 90
     },
     {
-     "label": "clear:sq:c4",
+     "label": "clear:sq:a7",
      "result": "ok",
-     "src": "sq:c4",
+     "src": "sq:a7",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "clear:sq:c6",
+     "result": "ok",
+     "src": "sq:c6",
      "pitch_src": 90,
      "pitch_dst": 90
     },
@@ -79,44 +86,37 @@
      "pitch_dst": 90
     },
     {
-     "label": "clear:sq:d6",
+     "label": "clear:sq:d4",
      "result": "ok",
-     "src": "sq:d6",
+     "src": "sq:d4",
      "pitch_src": 90,
      "pitch_dst": 90
     },
     {
-     "label": "clear:sq:c6",
+     "label": "clear:sq:c4",
      "result": "ok",
-     "src": "sq:c6",
+     "src": "sq:c4",
      "pitch_src": 90,
      "pitch_dst": 90
     },
     {
-     "label": "clear:sq:a7",
+     "label": "clear:sq:f3",
      "result": "ok",
-     "src": "sq:a7",
+     "src": "sq:f3",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "clear:sq:h3",
+     "result": "ok",
+     "src": "sq:h3",
      "pitch_src": 80,
      "pitch_dst": 80
     },
     {
-     "label": "clear:sq:e8",
+     "label": "clear:sq:f2",
      "result": "ok",
-     "src": "sq:e8",
-     "pitch_src": 80,
-     "pitch_dst": 80
-    },
-    {
-     "label": "clear:sq:c8",
-     "result": "ok",
-     "src": "sq:c8",
-     "pitch_src": 80,
-     "pitch_dst": 80
-    },
-    {
-     "label": "clear:sq:d8",
-     "result": "ok",
-     "src": "sq:d8",
+     "src": "sq:f2",
      "pitch_src": 80,
      "pitch_dst": 80
     }
@@ -133,23 +133,23 @@
     "n_fallen": 0,
     "n_dropped": 0,
     "piece_where": {
-     "w_P3": "slot:w5",
-     "w_P5": "slot:w7",
+     "w_P3": "slot:w4",
+     "w_P5": "slot:w2",
      "w_P6": "slot:w0",
-     "w_P7": "slot:w3",
-     "w_N1": "slot:w4",
-     "w_N2": "slot:w6",
+     "w_P7": "slot:w6",
+     "w_N1": "slot:w5",
+     "w_N2": "slot:w3",
      "w_B1": "slot:w1",
-     "w_K": "slot:w2",
-     "b_P2": "slot:b3",
-     "b_P4": "slot:b4",
-     "b_P7": "slot:b5",
-     "b_R1": "slot:b6",
-     "b_N2": "slot:b0",
-     "b_B2": "slot:b2",
-     "b_K": "slot:b1"
+     "w_K": "slot:w7",
+     "b_P2": "slot:b2",
+     "b_P4": "slot:b3",
+     "b_P7": "slot:b0",
+     "b_R1": "slot:b1",
+     "b_N2": "slot:b6",
+     "b_B2": "slot:b4",
+     "b_K": "slot:b5"
     },
-    "energy_norm": 2.04885205874174,
+    "energy_norm": 2.002208126228246,
     "action_delta_norm": 0.0
    }
   },
@@ -161,42 +161,28 @@
    "n_target": 10,
    "n_fallen": 0,
    "n_dropped": 0,
-   "sim_time": 105.0,
-   "wall_time": 60.3,
+   "sim_time": 107.0,
+   "wall_time": 76.5,
    "timeout": false,
    "log": [
     {
-     "label": "clear:sq:d1",
+     "label": "clear:sq:h8",
      "result": "ok",
-     "src": "sq:d1",
+     "src": "sq:h8",
      "pitch_src": 90,
      "pitch_dst": 90
     },
     {
-     "label": "clear:sq:b1",
+     "label": "clear:sq:b7",
      "result": "ok",
-     "src": "sq:b1",
+     "src": "sq:b7",
      "pitch_src": 90,
      "pitch_dst": 90
     },
     {
-     "label": "clear:sq:d2",
+     "label": "clear:sq:f6",
      "result": "ok",
-     "src": "sq:d2",
-     "pitch_src": 90,
-     "pitch_dst": 90
-    },
-    {
-     "label": "clear:sq:h2",
-     "result": "ok",
-     "src": "sq:h2",
-     "pitch_src": 90,
-     "pitch_dst": 90
-    },
-    {
-     "label": "clear:sq:b3",
-     "result": "ok",
-     "src": "sq:b3",
+     "src": "sq:f6",
      "pitch_src": 90,
      "pitch_dst": 90
     },
@@ -215,23 +201,37 @@
      "pitch_dst": 90
     },
     {
-     "label": "clear:sq:f6",
+     "label": "clear:sq:b3",
      "result": "ok",
-     "src": "sq:f6",
-     "pitch_src": 90,
-     "pitch_dst": 90
-    },
-    {
-     "label": "clear:sq:b7",
-     "result": "ok",
-     "src": "sq:b7",
+     "src": "sq:b3",
      "pitch_src": 80,
      "pitch_dst": 80
     },
     {
-     "label": "clear:sq:h8",
+     "label": "clear:sq:d2",
      "result": "ok",
-     "src": "sq:h8",
+     "src": "sq:d2",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "clear:sq:h2",
+     "result": "ok",
+     "src": "sq:h2",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "clear:sq:d1",
+     "result": "ok",
+     "src": "sq:d1",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "clear:sq:b1",
+     "result": "ok",
+     "src": "sq:b1",
      "pitch_src": 80,
      "pitch_dst": 80
     }
@@ -248,23 +248,23 @@
     "n_fallen": 0,
     "n_dropped": 0,
     "piece_where": {
-     "w_P2": "slot:w9",
+     "w_P2": "slot:w5",
      "w_P3": "slot:w0",
-     "w_P4": "slot:w5",
+     "w_P4": "slot:w9",
      "w_P7": "slot:w3",
-     "w_P8": "slot:w7",
+     "w_P8": "slot:w8",
      "w_R1": "slot:w4",
      "w_N1": "slot:w1",
-     "w_N2": "slot:w6",
+     "w_N2": "slot:w7",
      "w_B1": "slot:w2",
-     "w_K": "slot:w8",
-     "b_P1": "slot:b2",
-     "b_P2": "slot:b4",
-     "b_P7": "slot:b0",
-     "b_B2": "slot:b3",
-     "b_K": "slot:b1"
+     "w_K": "slot:w6",
+     "b_P1": "slot:b3",
+     "b_P2": "slot:b0",
+     "b_P7": "slot:b4",
+     "b_B2": "slot:b1",
+     "b_K": "slot:b2"
     },
-    "energy_norm": 2.04885205874174,
+    "energy_norm": 2.001357540647108,
     "action_delta_norm": 0.0
    }
   },
@@ -276,42 +276,35 @@
    "n_target": 13,
    "n_fallen": 0,
    "n_dropped": 0,
-   "sim_time": 134.9,
-   "wall_time": 78.9,
+   "sim_time": 130.2,
+   "wall_time": 98.1,
    "timeout": false,
    "log": [
     {
-     "label": "clear:sq:f2",
+     "label": "clear:sq:c8",
      "result": "ok",
-     "src": "sq:f2",
+     "src": "sq:c8",
      "pitch_src": 90,
      "pitch_dst": 90
     },
     {
-     "label": "clear:sq:c3",
+     "label": "clear:sq:e7",
      "result": "ok",
-     "src": "sq:c3",
+     "src": "sq:e7",
      "pitch_src": 90,
      "pitch_dst": 90
     },
     {
-     "label": "clear:sq:e4",
+     "label": "clear:sq:f7",
      "result": "ok",
-     "src": "sq:e4",
+     "src": "sq:f7",
      "pitch_src": 90,
      "pitch_dst": 90
     },
     {
-     "label": "clear:sq:d5",
+     "label": "clear:sq:g7",
      "result": "ok",
-     "src": "sq:d5",
-     "pitch_src": 90,
-     "pitch_dst": 90
-    },
-    {
-     "label": "clear:sq:e5",
-     "result": "ok",
-     "src": "sq:e5",
+     "src": "sq:g7",
      "pitch_src": 90,
      "pitch_dst": 90
     },
@@ -337,6 +330,20 @@
      "pitch_dst": 90
     },
     {
+     "label": "clear:sq:d5",
+     "result": "ok",
+     "src": "sq:d5",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "clear:sq:e5",
+     "result": "ok",
+     "src": "sq:e5",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
      "label": "clear:sq:h6",
      "result": "ok",
      "src": "sq:h6",
@@ -344,30 +351,23 @@
      "pitch_dst": 90
     },
     {
-     "label": "clear:sq:e7",
+     "label": "clear:sq:e4",
      "result": "ok",
-     "src": "sq:e7",
-     "pitch_src": 80,
-     "pitch_dst": 80
+     "src": "sq:e4",
+     "pitch_src": 90,
+     "pitch_dst": 90
     },
     {
-     "label": "clear:sq:f7",
+     "label": "clear:sq:c3",
      "result": "ok",
-     "src": "sq:f7",
-     "pitch_src": 80,
-     "pitch_dst": 80
+     "src": "sq:c3",
+     "pitch_src": 90,
+     "pitch_dst": 90
     },
     {
-     "label": "clear:sq:g7",
+     "label": "clear:sq:f2",
      "result": "ok",
-     "src": "sq:g7",
-     "pitch_src": 80,
-     "pitch_dst": 80
-    },
-    {
-     "label": "clear:sq:c8",
-     "result": "ok",
-     "src": "sq:c8",
+     "src": "sq:f2",
      "pitch_src": 80,
      "pitch_dst": 80
     }
@@ -386,23 +386,23 @@
     "piece_where": {
      "w_P7": "slot:w0",
      "w_P8": "slot:w2",
-     "w_N1": "slot:w4",
+     "w_N1": "slot:w1",
      "w_Q": "slot:w3",
-     "w_K": "slot:w1",
-     "b_P1": "slot:b5",
-     "b_P2": "slot:b9",
+     "w_K": "slot:w4",
+     "b_P1": "slot:b9",
+     "b_P2": "slot:b4",
      "b_P3": "slot:b1",
      "b_P4": "slot:b8",
-     "b_P6": "slot:b4",
+     "b_P6": "slot:b10",
      "b_P7": "slot:b0",
-     "b_P8": "slot:b6",
-     "b_R1": "slot:b7",
+     "b_P8": "slot:b7",
+     "b_R1": "slot:b6",
      "b_R2": "slot:b2",
-     "b_N1": "slot:b11",
-     "b_B1": "slot:b3",
-     "b_K": "slot:b10"
+     "b_N1": "slot:b3",
+     "b_B1": "slot:b11",
+     "b_K": "slot:b5"
     },
-    "energy_norm": 2.053782535591626,
+    "energy_norm": 2.001357540647108,
     "action_delta_norm": 0.0
    }
   },
@@ -414,80 +414,10 @@
    "n_target": 13,
    "n_fallen": 0,
    "n_dropped": 0,
-   "sim_time": 132.5,
-   "wall_time": 80.6,
+   "sim_time": 135.4,
+   "wall_time": 101.6,
    "timeout": false,
    "log": [
-    {
-     "label": "clear:sq:d1",
-     "result": "ok",
-     "src": "sq:d1",
-     "pitch_src": 90,
-     "pitch_dst": 90
-    },
-    {
-     "label": "clear:sq:c1",
-     "result": "ok",
-     "src": "sq:c1",
-     "pitch_src": 90,
-     "pitch_dst": 90
-    },
-    {
-     "label": "clear:sq:e2",
-     "result": "ok",
-     "src": "sq:e2",
-     "pitch_src": 90,
-     "pitch_dst": 90
-    },
-    {
-     "label": "clear:sq:h1",
-     "result": "ok",
-     "src": "sq:h1",
-     "pitch_src": 90,
-     "pitch_dst": 90
-    },
-    {
-     "label": "clear:sq:h2",
-     "result": "ok",
-     "src": "sq:h2",
-     "pitch_src": 90,
-     "pitch_dst": 90
-    },
-    {
-     "label": "clear:sq:b3",
-     "result": "ok",
-     "src": "sq:b3",
-     "pitch_src": 90,
-     "pitch_dst": 90
-    },
-    {
-     "label": "clear:sq:a3",
-     "result": "ok",
-     "src": "sq:a3",
-     "pitch_src": 90,
-     "pitch_dst": 90
-    },
-    {
-     "label": "clear:sq:f4",
-     "result": "ok",
-     "src": "sq:f4",
-     "pitch_src": 90,
-     "pitch_dst": 90
-    },
-    {
-     "label": "clear:sq:d5",
-     "result": "ok",
-     "src": "sq:d5",
-     "pitch_src": 90,
-     "pitch_dst": 90
-    },
-    {
-     "label": "clear:sq:h5",
-     "result": "ok",
-     "src": "sq:h5",
-     "pitch_src": 90,
-     "pitch_dst": 90
-    },
     {
      "label": "clear:sq:e7",
      "result": "ok",
@@ -506,8 +436,78 @@
      "label": "clear:sq:c7",
      "result": "ok",
      "src": "sq:c7",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "clear:sq:d5",
+     "result": "ok",
+     "src": "sq:d5",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "clear:sq:h5",
+     "result": "ok",
+     "src": "sq:h5",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "clear:sq:f4",
+     "result": "ok",
+     "src": "sq:f4",
      "pitch_src": 80,
      "pitch_dst": 80
+    },
+    {
+     "label": "clear:sq:b3",
+     "result": "ok",
+     "src": "sq:b3",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "clear:sq:a3",
+     "result": "ok",
+     "src": "sq:a3",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "clear:sq:e2",
+     "result": "ok",
+     "src": "sq:e2",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "clear:sq:h2",
+     "result": "ok",
+     "src": "sq:h2",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "clear:sq:d1",
+     "result": "ok",
+     "src": "sq:d1",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "clear:sq:c1",
+     "result": "ok",
+     "src": "sq:c1",
+     "pitch_src": 80,
+     "pitch_dst": 80
+    },
+    {
+     "label": "clear:sq:h1",
+     "result": "ok",
+     "src": "sq:h1",
+     "pitch_src": 70,
+     "pitch_dst": 70
     }
    ],
    "info": {
@@ -524,27 +524,27 @@
     "piece_where": {
      "w_P1": "slot:w1",
      "w_P3": "slot:w2",
-     "w_P4": "slot:w7",
+     "w_P4": "slot:w6",
      "w_P6": "slot:w0",
      "w_P7": "slot:w4",
-     "w_N1": "slot:w5",
-     "w_B1": "slot:w6",
+     "w_N1": "slot:w7",
+     "w_B1": "slot:w8",
      "w_Q": "slot:w3",
-     "w_K": "slot:w8",
-     "b_P3": "slot:b10",
-     "b_P4": "slot:b8",
-     "b_P6": "slot:b9",
+     "w_K": "slot:w5",
+     "b_P3": "slot:b3",
+     "b_P4": "slot:b5",
+     "b_P6": "slot:b6",
      "b_P8": "slot:b0",
-     "b_R1": "slot:b4",
-     "b_R2": "slot:b3",
+     "b_R1": "slot:b10",
+     "b_R2": "slot:b11",
      "b_N1": "slot:b1",
      "b_N2": "slot:b2",
      "b_B1": "slot:b7",
-     "b_B2": "slot:b11",
-     "b_Q": "slot:b5",
-     "b_K": "slot:b6"
+     "b_B2": "slot:b4",
+     "b_Q": "slot:b8",
+     "b_K": "slot:b9"
     },
-    "energy_norm": 2.04885205874174,
+    "energy_norm": 2.00446827202478,
     "action_delta_norm": 0.0
    }
   },
@@ -556,28 +556,49 @@
    "n_target": 12,
    "n_fallen": 0,
    "n_dropped": 0,
-   "sim_time": 119.3,
-   "wall_time": 71.4,
+   "sim_time": 121.0,
+   "wall_time": 92.5,
    "timeout": false,
    "log": [
     {
-     "label": "clear:sq:e1",
+     "label": "clear:sq:d8",
      "result": "ok",
-     "src": "sq:e1",
+     "src": "sq:d8",
      "pitch_src": 90,
      "pitch_dst": 90
     },
     {
-     "label": "clear:sq:h1",
+     "label": "clear:sq:b8",
      "result": "ok",
-     "src": "sq:h1",
+     "src": "sq:b8",
      "pitch_src": 90,
      "pitch_dst": 90
     },
     {
-     "label": "clear:sq:g3",
+     "label": "clear:sq:c7",
      "result": "ok",
-     "src": "sq:g3",
+     "src": "sq:c7",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "clear:sq:a8",
+     "result": "ok",
+     "src": "sq:a8",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "clear:sq:h8",
+     "result": "ok",
+     "src": "sq:h8",
+     "pitch_src": 90,
+     "pitch_dst": 90
+    },
+    {
+     "label": "clear:sq:h7",
+     "result": "ok",
+     "src": "sq:h7",
      "pitch_src": 90,
      "pitch_dst": 90
     },
@@ -599,48 +620,27 @@
      "label": "clear:sq:g4",
      "result": "ok",
      "src": "sq:g4",
-     "pitch_src": 90,
-     "pitch_dst": 90
-    },
-    {
-     "label": "clear:sq:c7",
-     "result": "ok",
-     "src": "sq:c7",
      "pitch_src": 80,
      "pitch_dst": 80
     },
     {
-     "label": "clear:sq:h7",
+     "label": "clear:sq:g3",
      "result": "ok",
-     "src": "sq:h7",
+     "src": "sq:g3",
      "pitch_src": 80,
      "pitch_dst": 80
     },
     {
-     "label": "clear:sq:d8",
+     "label": "clear:sq:e1",
      "result": "ok",
-     "src": "sq:d8",
+     "src": "sq:e1",
      "pitch_src": 80,
      "pitch_dst": 80
     },
     {
-     "label": "clear:sq:b8",
+     "label": "clear:sq:h1",
      "result": "ok",
-     "src": "sq:b8",
-     "pitch_src": 80,
-     "pitch_dst": 80
-    },
-    {
-     "label": "clear:sq:a8",
-     "result": "ok",
-     "src": "sq:a8",
-     "pitch_src": 80,
-     "pitch_dst": 80
-    },
-    {
-     "label": "clear:sq:h8",
-     "result": "ok",
-     "src": "sq:h8",
+     "src": "sq:h1",
      "pitch_src": 70,
      "pitch_dst": 70
     }
@@ -657,22 +657,22 @@
     "n_fallen": 0,
     "n_dropped": 0,
     "piece_where": {
-     "w_P1": "slot:w8",
-     "w_P2": "slot:w5",
+     "w_P1": "slot:w4",
+     "w_P2": "slot:w1",
      "w_P4": "slot:w0",
-     "w_P8": "slot:w7",
-     "w_R1": "slot:w6",
-     "w_N1": "slot:w1",
-     "w_N2": "slot:w2",
-     "w_B2": "slot:w4",
-     "w_K": "slot:w3",
-     "b_P1": "slot:b2",
+     "w_P8": "slot:w3",
+     "w_R1": "slot:w2",
+     "w_N1": "slot:w8",
+     "w_N2": "slot:w5",
+     "w_B2": "slot:w7",
+     "w_K": "slot:w6",
+     "b_P1": "slot:b3",
      "b_P4": "slot:b0",
-     "b_P6": "slot:b3",
-     "b_N2": "slot:b4",
-     "b_K": "slot:b1"
+     "b_P6": "slot:b1",
+     "b_N2": "slot:b2",
+     "b_K": "slot:b4"
     },
-    "energy_norm": 2.04885205874174,
+    "energy_norm": 2.0076928506744443,
     "action_delta_norm": 0.0
    }
   }

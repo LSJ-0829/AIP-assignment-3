@@ -14,7 +14,7 @@
   "success": 5,
   "success_rate": 1.0,
   "piece_rate": 1.0,
-  "mean_sim_time": 76.0
+  "mean_sim_time": 81.0
  },
  "episodes": [
   {
@@ -25,8 +25,8 @@
    "n_target": 6,
    "n_fallen": 0,
    "n_dropped": 0,
-   "sim_time": 77.1,
-   "wall_time": 46.3,
+   "sim_time": 81.9,
+   "wall_time": 52.3,
    "timeout": false,
    "log": [
     {
@@ -104,7 +104,7 @@
      "b_Q": "board",
      "b_K": "board"
     },
-    "energy_norm": 2.04885205874174,
+    "energy_norm": 2.001357540647108,
     "action_delta_norm": 0.0
    }
   },
@@ -116,8 +116,8 @@
    "n_target": 6,
    "n_fallen": 0,
    "n_dropped": 0,
-   "sim_time": 75.8,
-   "wall_time": 45.1,
+   "sim_time": 80.8,
+   "wall_time": 52.3,
    "timeout": false,
    "log": [
     {
@@ -195,7 +195,7 @@
      "b_Q": "board",
      "b_K": "board"
     },
-    "energy_norm": 2.04885205874174,
+    "energy_norm": 2.001357540647108,
     "action_delta_norm": 0.0
    }
   },
@@ -207,8 +207,8 @@
    "n_target": 6,
    "n_fallen": 0,
    "n_dropped": 0,
-   "sim_time": 74.3,
-   "wall_time": 44.7,
+   "sim_time": 79.3,
+   "wall_time": 51.0,
    "timeout": false,
    "log": [
     {
@@ -286,7 +286,7 @@
      "b_Q": "board",
      "b_K": "board"
     },
-    "energy_norm": 2.04885205874174,
+    "energy_norm": 2.001357540647108,
     "action_delta_norm": 0.0
    }
   },
@@ -298,8 +298,8 @@
    "n_target": 6,
    "n_fallen": 0,
    "n_dropped": 0,
-   "sim_time": 74.5,
-   "wall_time": 46.8,
+   "sim_time": 79.3,
+   "wall_time": 53.0,
    "timeout": false,
    "log": [
     {
@@ -377,7 +377,7 @@
      "b_B2": "board",
      "b_K": "board"
     },
-    "energy_norm": 2.04885205874174,
+    "energy_norm": 2.001357540647108,
     "action_delta_norm": 0.0
    }
   },
@@ -389,8 +389,8 @@
    "n_target": 6,
    "n_fallen": 0,
    "n_dropped": 0,
-   "sim_time": 78.1,
-   "wall_time": 46.7,
+   "sim_time": 83.9,
+   "wall_time": 53.5,
    "timeout": false,
    "log": [
     {
@@ -432,8 +432,8 @@
      "label": "sort:w4",
      "result": "ok",
      "src": "handoff",
-     "pitch_src": 80,
-     "pitch_dst": 80
+     "pitch_src": 50,
+     "pitch_dst": 50
     }
    ],
    "info": {
@@ -468,7 +468,7 @@
      "b_B2": "slot:b0",
      "b_K": "board"
     },
-    "energy_norm": 2.04885205874174,
+    "energy_norm": 2.001357540647108,
     "action_delta_norm": 0.0
    }
   }

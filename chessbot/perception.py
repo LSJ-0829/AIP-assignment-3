@@ -28,15 +28,16 @@ from scipy import ndimage
 from chessbot.scene import COLORS, KINDS, LAYOUT, PIECE_SPECS, ChessLayout, camera_axes
 
 DIFF_THRESHOLD = 8  # 빈 작업대 사진과의 픽셀 차이(0~255)
+LOCAL_GAIN_SIGMA = 0.0  # >0이면 이 폭(px)의 흐린 밝기 비로 조명 변화를 맞춤(실물 30, real_config.local_gain_sigma)
 CORE_R = 0.006  # 자리 판정 중심 원 반지름(m)
 SEARCH_R = 0.016  # 자리 중심에서 이 거리 안의 전경만 그 기물로 봄
 BASE_TOP = 0.005  # 받침 높이(m): 위치를 받침 윗면 평면에서 잼
 BASE_R = 0.009  # 받침 반지름(대표값)
 # 색: 기물은 흰색과 주황색. 밝기는 둘 다 높아서 채도((R-B)/R)로 가릅니다(흰 ~0.05, 주황 ~0.85).
 COLOR_SPLIT = 0.35
-# 펴 놓은 조각의 범위(m): 가운데 줄 방향 s(기울어 보이는 쪽 +), 옆 방향 t
-# 삼각대 카메라는 비스듬히 보므로 기물이 받침면 위에서 최대 ~5 cm 길게 누워 보입니다(킹, 로봇 쪽 보관 칸).
-PATCH_S = (-0.012, 0.056)
+# 수직 평면 조각의 범위(m): 높이 h(받침 바닥 기준 -4 mm ~ +56 mm), 옆 방향 t
+# 삼각대 카메라는 비스듬히 보므로 수직 평면으로 뽑아 원근 늘어짐 없이 기물 실제 높이를 같은 행에 맞춥니다.
+PATCH_S = (-0.004, 0.056)
 PATCH_T = (-0.0135, 0.0135)
 PATCH_STEP = 0.0015
 DEFAULT_CLASSIFIER = Path(__file__).resolve().parents[1] / "models" / "kind_classifier.npz"
@@ -258,9 +259,6 @@ def locate(xy: np.ndarray, layout: ChessLayout) -> str:
     if layout.on_board(x, y):
         sq = layout.xy_to_square(x, y)
         return f"sq:{sq}" if sq else "board_edge"
-    hx, hy = layout.handoff_xy
-    if math.hypot(x - hx, y - hy) < 0.02:
-        return "handoff"
     best, bd = None, 1e9
     for c in COLORS:
         for k in range(layout.n_slots):
@@ -268,8 +266,14 @@ def locate(xy: np.ndarray, layout: ChessLayout) -> str:
             d = math.hypot(x - sx, y - sy)
             if d < bd:
                 best, bd = f"slot:{c}{k}", d
+    hx, hy = layout.handoff_xy
+    dh = math.hypot(x - hx, y - hy)
+    if dh < 0.015 and dh < bd:
+        return "handoff"
     if bd < layout.slot_pitch / 2:
         return best
+    if dh < 0.02:
+        return "handoff"
     return "table"
 
 
@@ -290,9 +294,21 @@ def sites(layout: ChessLayout = LAYOUT) -> list[Site]:
 
 
 def foreground_mask(rgb: np.ndarray, background: np.ndarray) -> np.ndarray:
-    d = np.abs(rgb.astype(np.int16) - background.astype(np.int16)).max(axis=-1)
+    r = rgb.astype(np.float32)
+    b = background.astype(np.float32)
+    valid = b.min(axis=-1) > 25.0
+    if valid.any():
+        gain = np.median(r[valid] / b[valid], axis=0)
+        if np.all((0.6 < gain) & (gain < 1.6)) and float(np.max(np.abs(gain - 1.0))) > 0.02:
+            b = np.clip(b * gain[None, None, :], 0.0, 255.0)
+    if LOCAL_GAIN_SIGMA > 0:
+        # 실물: 조명이 곳곳에서 다르게 바뀌어도(창·그림자) 넓게 흐린 밝기 비로 빈 작업대 사진을 맞춤.
+        # 기물(수십 px)은 흐림 폭(수십~백 px)보다 작아 비에 거의 섞이지 않습니다.
+        lr = ndimage.gaussian_filter(r, (LOCAL_GAIN_SIGMA, LOCAL_GAIN_SIGMA, 0))
+        lb = ndimage.gaussian_filter(b, (LOCAL_GAIN_SIGMA, LOCAL_GAIN_SIGMA, 0))
+        b = np.clip(b * np.clip(lr / np.maximum(lb, 1.0), 0.6, 1.6), 0.0, 255.0)
+    d = np.abs(r - b).max(axis=-1)
     m = ndimage.binary_opening(d > DIFF_THRESHOLD)
-    m = ndimage.binary_closing(m, iterations=2)
     return ndimage.binary_fill_holes(m)
 
 
@@ -336,18 +352,18 @@ def _geometry(cam: CameraModel, layout: ChessLayout) -> _Geometry:
 
 def piece_patch(rgb: np.ndarray, mask: np.ndarray, xy: np.ndarray, surface: float,
                 cam: CameraModel, geom: _Geometry | None = None) -> np.ndarray:
-    """기물 중심을 기준으로 '펴 놓은' 조각 (S, T, 4) = RGB(0~1) + 전경. 기울어 보이는 방향이 +s."""
+    """기물 중심을 지나는 수직 평면(높이 h, 가로 t)을 카메라로 투영해 뽑은 조각 (H, T, 4) = RGB + 전경.
+    카메라 거리·기울기에 따른 원근 늘어짐을 없애 기물 실제 높이(mm)가 항상 같은 행에 놓입니다."""
     geom = geom or _geometry(cam, LAYOUT)
-    u, t = geom.axes(xy)
-    ss = np.arange(round((PATCH_S[1] - PATCH_S[0]) / PATCH_STEP) + 1) * PATCH_STEP + PATCH_S[0]
+    _, t = geom.axes(xy)
+    hs = np.arange(round((PATCH_S[1] - PATCH_S[0]) / PATCH_STEP) + 1) * PATCH_STEP + PATCH_S[0]
     tt = np.arange(round((PATCH_T[1] - PATCH_T[0]) / PATCH_STEP) + 1) * PATCH_STEP + PATCH_T[0]
-    S, T = np.meshgrid(ss, tt, indexing="ij")
-    pts = np.asarray(xy)[None, None, :] + S[..., None] * u + T[..., None] * t
-    z = surface + BASE_TOP
-    uu, vv = cam.project_many(np.concatenate([pts, np.full(S.shape + (1,), z)], axis=-1))
+    H, T = np.meshgrid(hs, tt, indexing="ij")
+    pts_xy = np.asarray(xy, float)[None, None, :] + T[..., None] * t
+    pts = np.concatenate([pts_xy, (surface + H)[..., None]], axis=-1)
+    uu, vv = cam.project_many(pts)
     img = np.concatenate([rgb.astype(np.float32) / 255.0, mask[..., None].astype(np.float32)], axis=-1)
-    out = np.stack([ndimage.map_coordinates(img[..., c], [vv, uu], order=1, mode="nearest") for c in range(4)], -1)
-    return out
+    return np.stack([ndimage.map_coordinates(img[..., c], [vv, uu], order=1, mode="nearest") for c in range(4)], -1)
 
 
 @dataclass
@@ -449,8 +465,8 @@ def _base_center(mask: np.ndarray, site_xy: np.ndarray, surface: float, cam: Cam
     작업대(받침 바닥) 평면에서 가운데 줄(카메라 발 → 자리) 방향 폭 윤곽을 잽니다. 받침의 카메라 쪽 가장자리는 바닥에
     닿아 있어 이 평면에서 위치가 정확하고(받침 옆벽·몸통은 평면 위에 있어 카메라 반대쪽으로 누워 보임), 받침보다
     폭이 넓은 것은 받침뿐입니다(몸통·머리 < 15 mm). 카메라 쪽에서 훑을 때 폭이 NECK_WIDTH를 처음 넘는 줄 s1은
-    받침 원의 줄이고, 중심 = s1 + sqrt(R^2 - (NECK_WIDTH/2)^2). 폭은 가운데(t=0)를 지나는 이어진 전경 길이로 잽니다
-    (옆으로 비껴 선 이웃 기물이 더해지지 않게).
+    받침 원의 줄이고, 중심 = s1 + sqrt(R^2 - (NECK_WIDTH/2)^2). 폭과 가로 중심 tc는 가운데(t=0)를 지나는
+    이어진 전경 구간 [lo, hi]만 써서 옆 자리 이웃 기물이 섞이지 않게 합니다.
     """
     u, t = g.axes(site_xy)
     ss = np.arange(-0.026, 0.010 + 1e-9, PROFILE_STEP)
@@ -460,6 +476,8 @@ def _base_center(mask: np.ndarray, site_xy: np.ndarray, surface: float, cam: Cam
     m = _sample(mask, pts, surface, cam) > 0.5
     c0 = len(tt) // 2
     width = np.zeros(len(ss))
+    lo_arr = np.full(len(ss), -1, dtype=int)
+    hi_arr = np.full(len(ss), -1, dtype=int)
     for k in range(len(ss)):
         row = m[k]
         if not row[c0 - 6:c0 + 7].any():
@@ -471,22 +489,26 @@ def _base_center(mask: np.ndarray, site_xy: np.ndarray, surface: float, cam: Cam
         hi = j
         while hi < len(tt) - 1 and row[hi + 1]:
             hi += 1
+        lo_arr[k], hi_arr[k] = lo, hi
         width[k] = (hi - lo + 1) * PROFILE_STEP
     i0 = int(np.argmin(np.abs(ss)))
     wide = width > NECK_WIDTH
-    win = range(max(0, i0 - 12), min(len(ss), i0 + 13))
+    win = range(max(0, i0 - 10), min(len(ss), i0 + 11))
     if not wide[win.start:win.stop].any():
         return None
-    i = i0 if wide[i0] else max(win, key=lambda k: width[k])
-    while i > 0 and wide[i - 1]:
+    i = max(win, key=lambda k: width[k])
+    while i > 0 and wide[i - 1] and ss[i - 1] >= -0.0095 and width[i - 1] <= width[i] + 0.001:
         i -= 1
     s1 = ss[i]
     sc = s1 + math.sqrt(max(0.0, BASE_R ** 2 - (NECK_WIDTH / 2) ** 2))
-    rows = np.abs(ss - sc) < 0.0015
-    tcols = [tt[m[k]] for k in np.where(rows)[0] if m[k].any()]
-    tc = float(np.mean([(c.min() + c.max()) / 2 for c in tcols])) if tcols else 0.0
-    if abs(tc) > 0.006:
-        tc = 0.0
+    sc = max(-0.0045, min(0.0045, sc))
+    rows = np.abs(ss - sc) < 0.0020
+    tcs = [0.5 * (tt[lo_arr[k]] + tt[hi_arr[k]]) for k in np.where(rows)[0]
+           if lo_arr[k] >= 0 and width[k] <= 0.0225]
+    if not tcs:
+        tcs = [0.5 * (tt[lo_arr[k]] + tt[hi_arr[k]]) for k in np.where(rows)[0] if lo_arr[k] >= 0]
+    tc = float(np.mean(tcs)) if tcs else 0.0
+    tc = max(-0.0045, min(0.0045, tc))
     return sc * u + tc * t, tc
 
 
@@ -560,10 +582,12 @@ def find_pieces(rgb: np.ndarray, background: np.ndarray, cam: CameraModel,
         c, _ = r
         xy = np.asarray(st.xy) + c
         fl, fr, pix = _side_bands(rgb, mask, xy, st.surface, cam, g)
-        if min(fl, fr) < 0.5:
+        if min(fl, fr) < 0.35 or (fl + fr) < 1.1:
             continue  # 받침 양옆이 비어 있음: 받침이 아니라 이웃 기물 몸통이 겹쳐 넓어 보인 것
-        out.append((st, xy, _vote_color([*pix, _axis_pixels(rgb, mask, xy, st.surface, cam, g)],
-                                        rgb[sl][mm & core].astype(np.float64))))
+        ap = _axis_pixels(rgb, mask, xy, st.surface, cam, g)
+        if len(ap) < 7:
+            continue  # 몸통 중심 축 전경 부족: 앞 기물의 비스듬한 투영이 빈 칸에 걸친 경우
+        out.append((st, xy, _vote_color([*pix, ap], rgb[sl][mm & core].astype(np.float64))))
     return out, mask
 
 
@@ -598,6 +622,42 @@ def detect_pieces(rgb: np.ndarray, background: np.ndarray, cam: CameraModel,
                              place=locate(xy, layout), surface=layout.surface_z(xy[0], xy[1]),
                              kind_scores=sc, yaw=yaw))
     return out
+
+
+def register_to_current(rgb: np.ndarray, background: np.ndarray, cam_bg: CameraModel,
+                        layout: ChessLayout = LAYOUT) -> tuple[CameraModel, np.ndarray, float]:
+    """삼각대가 조금 움직여도(밀림·진동) 인식이 되게: 지금 사진을 판에 다시 정렬하고, 빈 작업대 사진을 지금 시점으로 옮김.
+
+    판 꼭짓점 49개를 두 카메라로 투영해 '빈 작업대 사진 → 지금 사진' 호모그래피를 구하고 빈 작업대 사진을 변환합니다
+    (판 윗면 기준. 카메라가 1 cm 안팎 움직이면 작업대 면과의 높이 차 2.5 cm에 의한 어긋남은 1 px 미만).
+    지금 사진에서 판을 못 찾으면 저장된 카메라·사진을 그대로 돌려줍니다. 반환: (카메라, 옮긴 빈 작업대 사진, 이동 px)."""
+    import cv2
+    try:
+        cam_now, _, _ = align_to_board(rgb, layout)
+    except RuntimeError:
+        return cam_bg, background, 0.0
+    pts = board_corner_points(layout)
+    ub, vb = cam_bg.project_many(pts)
+    un, vn = cam_now.project_many(pts)
+    shift = float(np.hypot(un - ub, vn - vb).mean())
+    if shift < 0.7:
+        return cam_bg, background, shift
+    H, _ = cv2.findHomography(np.stack([ub, vb], 1).astype(np.float32), np.stack([un, vn], 1).astype(np.float32))
+    h, w = rgb.shape[:2]
+    bg = cv2.warpPerspective(background, H, (w, h), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+    return cam_now, bg, shift
+
+
+def nearest_detection(dets: list[Detection], xy, max_d: float = 0.02, color: str | None = None) -> Detection | None:
+    """xy(예: 칸 중심)에서 max_d 안의 가장 가까운 인식 기물(색을 주면 그 색만). 집기 전에 실제 받침 위치로 고칠 때 씀."""
+    best, bd = None, max_d
+    for d in dets:
+        if color is not None and d.color != color:
+            continue
+        dist = float(np.linalg.norm(np.asarray(d.xy) - np.asarray(xy)))
+        if dist < bd:
+            best, bd = d, dist
+    return best
 
 
 def assign_kinds_by_count(dets: list[Detection], counts: dict[str, int]) -> None:

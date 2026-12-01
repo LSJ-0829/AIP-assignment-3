@@ -37,8 +37,7 @@ def detect_heads(rgb: np.ndarray, r_px: tuple[int, int] = HEAD_R_PX) -> np.ndarr
 
 
 def nearest_head(rgb: np.ndarray, p: np.ndarray, max_px: float = 70.0) -> np.ndarray | None:
-    """p에 가장 가까운 기물의 머리. 한 기물에서 원이 여러 개(머리·목·받침) 잡히면, 이 손목 카메라에서는 머리가 사진
-    위쪽(v가 작음)에 보이므로 가장 가까운 원과 55 px 안의 원들 중 맨 위 것을 씁니다."""
+    """p에 가장 가까운 기물의 기준 원(받침/머리). 한 기물에서 원이 여러 개 잡히면 받침(r>=17) 및 위쪽(v가 작음)을 우선합니다."""
     c = detect_heads(rgb)
     if len(c) == 0:
         return None
@@ -47,7 +46,21 @@ def nearest_head(rgb: np.ndarray, p: np.ndarray, max_px: float = 70.0) -> np.nda
     if d[k] > max_px:
         return None
     group = c[np.linalg.norm(c[:, :2] - c[k, :2], axis=1) < 55]
-    return group[int(np.argmin(group[:, 1])), :2]
+    bases = group[group[:, 2] >= 17.0]
+    pool = bases if len(bases) else group
+    return pool[int(np.argmin(pool[:, 1])), :2]
+
+
+def track_or_detect(rgb: np.ndarray, prev_img: np.ndarray | None, prev_p: np.ndarray | None,
+                    p_star: np.ndarray, p_pred: np.ndarray | None = None, max_px: float = 70.0) -> np.ndarray | None:
+    """이전 프레임 조각 추적(track_patch)을 우선해 반복 중 받침↔머리 원 사이 튐을 막고, 실패 시 원 검출로 찾습니다."""
+    if prev_img is not None and prev_p is not None:
+        p_tr = track_patch(prev_img, prev_p, rgb, half=26, search=110)
+        if p_tr is not None:
+            ref = p_pred if p_pred is not None else p_star
+            if float(np.linalg.norm(p_tr - ref)) < max_px:
+                return p_tr
+    return nearest_head(rgb, p_pred if p_pred is not None else p_star, max_px=max_px)
 
 
 @dataclass

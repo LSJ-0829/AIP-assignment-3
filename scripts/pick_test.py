@@ -42,8 +42,11 @@ def main() -> None:
     ap.add_argument("--no-servo", action="store_true", help="손목 카메라 위치 조정 끔")
     ap.add_argument("--servo-only", action="store_true", help="위치 조정까지만 하고 집지 않음")
     ap.add_argument("--offset", type=float, nargs=2, default=(0.0, 0.0), help="시험용: 일부러 어긋난 위치(m, x y)")
+    ap.add_argument("--locate", action="store_true",
+                    help="집기 전에 삼각대 카메라로 칸 근처(2 cm 안) 실제 기물 받침 위치를 찾아 그곳을 집음")
     a = ap.parse_args()
     cfg = RealConfig.load()
+    cfg.apply_perception()
     b = PolicyParams()
     s = a.speed
     p = replace(b, speed=b.speed * s, slow_speed=b.slow_speed * s, rot_speed=b.rot_speed * s,
@@ -59,6 +62,26 @@ def main() -> None:
     robot = RealRobot(cfg)
     robot.move_slowly(look_q(), deg_per_s=10)
     xy = np.array(LAYOUT.square_xy(a.square)) + np.array(a.offset)
+    if a.locate:
+        # 팔이 대기 자세(시야 밖)에 있을 때 삼각대로 찍어 실제 받침 위치를 구함
+        from chessbot.perception import CameraModel, detect_pieces, nearest_detection
+        from real_setup import BG_PNG, CAM_JSON, load_rgb, overlay_layout, save_rgb
+        cam = CameraModel.load(CAM_JSON)
+        tri = RemoteCamera(cfg.tripod_url)
+        time.sleep(1.0)
+        rgb = tri.grab()
+        from chessbot.perception import register_to_current
+        cam, bg, shift = register_to_current(rgb, load_rgb(BG_PNG), cam, LAYOUT)
+        if shift > 0.7:
+            print(f"삼각대가 {shift:.1f} px 움직임: 지금 사진에 다시 정렬함")
+        dets = detect_pieces(rgb, bg, cam, LAYOUT)
+        save_rgb(ROOT / "outputs" / "real" / "locate.png", overlay_layout(rgb, cam, dets))
+        near = nearest_detection(dets, xy, 0.02, a.color)
+        if near is None:
+            raise SystemExit(f"{a.square} 근처 2 cm 안에 {a.color} 기물을 찾지 못함(outputs/real/locate.png 확인)")
+        print(f"삼각대 인식: 받침 위치 {np.round(near.xy, 4)} (칸 중심에서 "
+              f"{np.round((near.xy - np.array(LAYOUT.square_xy(a.square))) * 1000, 1)} mm)")
+        xy = np.asarray(near.xy, float)
     det = Detection(xy=xy, height=PIECE_SPECS[a.kind].height, color=a.color, kind=a.kind, place=f"sq:{a.square}",
                     surface=LAYOUT.board_h)
     dst = LAYOUT.square_xy(a.to or a.square)

@@ -187,6 +187,10 @@ def _scan(cfg: RealConfig, classifier=None):
     cam = CameraModel.load(CAM_JSON)
     bg = load_rgb(BG_PNG)
     rgb = tri.grab()
+    from chessbot.perception import register_to_current
+    cam, bg, shift = register_to_current(rgb, bg, cam, LAYOUT)
+    if shift > 0.7:
+        print(f"삼각대가 {shift:.1f} px 움직임: 지금 사진에 다시 정렬함")
     clf = classifier or (KindClassifier.load(TRIPOD_CLF) if TRIPOD_CLF.exists() else None)
     return rgb, bg, cam, detect_pieces(rgb, bg, cam, LAYOUT, classifier=clf)
 
@@ -299,6 +303,7 @@ def main() -> None:
     ap.add_argument("--yes", action="store_true", help="확인 질문 없이(이미 준비됨)")
     a = ap.parse_args()
     cfg = RealConfig.load()
+    cfg.apply_perception()
     REAL_DIR.mkdir(parents=True, exist_ok=True)
     globals()[f"cmd_{a.cmd}"](a, cfg)
 

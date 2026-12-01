@@ -14,5 +14,7 @@
     13.06,
     0.0
   ],
-  "speed_scale": 0.3
+  "speed_scale": 0.3,
+  "diff_threshold": 12.0,
+  "local_gain_sigma": 60.0
 }
