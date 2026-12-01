@@ -54,8 +54,8 @@ from chessbot.scene import (
 ENV_ID = "ChessTidy-v0"
 TASKS = ("sort", "clear", "setup")
 
-# 시작·대기 자세: 팔을 위로 세워 상공 카메라 시야(작업대 x 0~0.35 m) 밖에 둡니다. 그리퍼는 닫음.
-LOOK_DEG = (0.0, -100.0, 10.0, 60.0, 0.0)  # 팔 관절 5개(도)
+# 시작·대기 자세: 팔을 위로 세워 판·보관 줄 위를 비웁니다(삼각대 카메라에서 판보다 뒤·위로 보임). 그리퍼는 닫음.
+LOOK_DEG = (0.0, -90.0, 0.0, 70.0, 0.0)  # 팔 관절 5개(도). 실물 캘리브레이션 범위(어깨 들기 ±94.7도) 안
 LOOK = Pose(name="look", shoulder_pan_deg=LOOK_DEG[0], shoulder_lift_deg=LOOK_DEG[1], elbow_flex_deg=LOOK_DEG[2],
             wrist_flex_deg=LOOK_DEG[3], wrist_roll_deg=LOOK_DEG[4], gripper_deg=0.0)
 
@@ -88,7 +88,7 @@ class ChessConfig(EnvironmentConfig):
     game_over_at: clear에서 운영자가 '게임 끝' 입력을 주는 시각(s). 정책은 이 입력을 받을 때까지 관측 자세로
         기다립니다(실물에서는 키 입력 등으로 ChessPolicy.notify_game_over()를 부름). rollout이 이 시각에 전달합니다.
     place_tol / upright_tol_deg: 자리 허용 오차(m), 세워짐 허용 기울기
-    cameras: 카메라 관측(상공 RGB + 손목 RGB) 사용
+    cameras: 카메라 관측(삼각대 RGB + 손목 RGB) 사용
     camera_hz: 카메라 프레임 속도
     """
 
@@ -189,17 +189,17 @@ class ChessTidyEnv(SO101NexusMuJoCoBaseEnv):
         self._finger_geom_mask[list(self._gripper_geom_ids | self._jaw_geom_ids)] = True
 
         # 카메라
-        self._overhead_id = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_CAMERA, "overhead")
+        self._tripod_id = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_CAMERA, "tripod")
         self._cam_renderers: dict[str, mujoco.Renderer] = {}
         self._last_frames: dict[str, np.ndarray] = {}
         self._frame_count = 0
         self._frame_time = 0.0
         if config.cameras:
-            w, h = config.layout.overhead_size
+            w, h = config.layout.cam_size
             ww, wh = config.wrist_size
             self.observation_space = gym.spaces.Dict({
                 "state": gym.spaces.Box(-np.inf, np.inf, shape=(6,), dtype=np.float32),
-                "overhead": gym.spaces.Box(0, 255, shape=(h, w, 3), dtype=np.uint8),
+                "tripod": gym.spaces.Box(0, 255, shape=(h, w, 3), dtype=np.uint8),
                 "wrist_camera": gym.spaces.Box(0, 255, shape=(wh, ww, 3), dtype=np.uint8),
             })
         # 에피소드 상태
@@ -362,15 +362,15 @@ class ChessTidyEnv(SO101NexusMuJoCoBaseEnv):
             self._cam_renderers[key] = r
         return r
 
-    def render_overhead(self) -> np.ndarray:
-        """상공 카메라 RGB(uint8). 깊이는 쓰지 않습니다(실물 카메라가 RGB만)."""
-        w, h = self.config.layout.overhead_size
-        r = self._renderer_for("overhead", w, h)
-        r.update_scene(self.data, camera=self._overhead_id)
+    def render_tripod(self) -> np.ndarray:
+        """삼각대 카메라 RGB(uint8). 깊이는 쓰지 않습니다(실물 카메라가 RGB만)."""
+        w, h = self.config.layout.cam_size
+        r = self._renderer_for("tripod", w, h)
+        r.update_scene(self.data, camera=self._tripod_id)
         return r.render().copy()
 
     def capture_background(self) -> np.ndarray:
-        """'빈 작업대 사진': 기물을 모두 치우고 팔을 관측 자세(LOOK)에 둔 상공 사진. 실물에서는 카메라 보정 때
+        """'빈 작업대 사진': 기물을 모두 치우고 팔을 관측 자세(LOOK)에 둔 삼각대 카메라 사진. 실물에서는 카메라 보정 때
         한 번 찍어 두는 사진에 해당합니다. 시뮬레이션 상태는 원래대로 되돌립니다."""
         qpos, qvel = self.data.qpos.copy(), self.data.qvel.copy()
         for i in range(len(self.pieces)):
@@ -379,7 +379,7 @@ class ChessTidyEnv(SO101NexusMuJoCoBaseEnv):
         qadr = [self.model.jnt_qposadr[self.model.actuator_trnid[k, 0]] for k in range(5)]
         self.data.qpos[qadr] = look
         mujoco.mj_forward(self.model, self.data)
-        img = self.render_overhead()
+        img = self.render_tripod()
         self.data.qpos[:], self.data.qvel[:] = qpos, qvel
         mujoco.mj_forward(self.model, self.data)
         return img
@@ -395,7 +395,7 @@ class ChessTidyEnv(SO101NexusMuJoCoBaseEnv):
             return super()._get_obs()
         every = max(1, round(1.0 / (self.config.camera_hz * self.control_dt)))
         if self._frame_count % every == 0 or not self._last_frames:
-            self._last_frames = {"overhead": self.render_overhead(), "wrist_camera": self.render_wrist()}
+            self._last_frames = {"tripod": self.render_tripod(), "wrist_camera": self.render_wrist()}
             self._frame_time = float(self.data.time)
         self._frame_count += 1
         self._privileged_state = self._compute_obs_components()
@@ -483,7 +483,7 @@ class ChessTidyEnv(SO101NexusMuJoCoBaseEnv):
                 _, c, k = self.pieces[i]
                 st = states[i]
                 good = False
-                if st["square"] in start_squares(c, k) and st["square"] not in taken:
+                if st["square"] in start_squares(c, k, L) and st["square"] not in taken:
                     if self._at(st, L.square_xy(st["square"])):
                         good = True
                         taken.add(st["square"])

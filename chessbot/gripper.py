@@ -28,7 +28,9 @@ from pathlib import Path
 from so101_nexus import get_so101_mujoco_model_dir, get_so101_mujoco_model_path
 
 # --- 집게 치수 (m, 그리퍼 몸체 좌표). 실측값으로 바꿀 것 ---
-PIVOT_Z = -0.040  # 집게 회전축 높이 (손바닥 판 바로 아래)
+# 집게 회전축 높이. 실물에서 집게 끝을 판 꼭짓점 8곳(판 옮기기 전·후)에 대어 관절 영점과 함께 맞춘 값(2026-12-01):
+# 집게 끝이 기본 모델(-0.040)보다 1.0 cm 손목 쪽. 실물 그리퍼를 자로 재면(손목 굽힘 축 → 집게 끝) 다시 확인하세요.
+PIVOT_Z = -0.0297
 PIVOT_HALF = 0.005  # 두 회전축 사이 간격의 절반 (각 0일 때 안쪽 면 간격의 절반)
 JAW_LEN = 0.060  # 회전축 → 집게 끝
 FINGER_THICK = 0.004  # 닫힘축 방향 두께
@@ -134,6 +136,9 @@ def build_gripper_xml() -> str:
                       '    <exclude body1="gripper" body2="finger_a"/>\n'
                       '    <exclude body1="gripper" body2="finger_b"/>\n'
                       '    <exclude body1="finger_a" body2="finger_b"/>\n'
+                      # 짧아진 실물 그리퍼에 맞춰 집게를 올리면 모델의 손목 몸체와 겹침(실물은 모양이 달라 닿지 않음)
+                      '    <exclude body1="wrist" body2="finger_a"/>\n'
+                      '    <exclude body1="wrist" body2="finger_b"/>\n'
                       "  </contact>", 1)
     return src
 

@@ -62,7 +62,7 @@ def main() -> None:
 
     def cb(env, pol, info):
         view = env.render("overview")
-        rgb = env.render_overhead()
+        rgb = env.render_tripod()
         if cfg.cameras:
             dets = pol.last_scan  # 정책이 관측 자세에서 마지막으로 본 결과(팔이 움직이는 중에는 인식하지 않음)
         else:
@@ -78,7 +78,7 @@ def main() -> None:
         canvas.paste(Image.fromarray(view), (0, 80))
         canvas.paste(oh, (640, 80))
         dr = ImageDraw.Draw(canvas)
-        dr.text((12, 8), TITLES[a.task] + ("  (상공 RGB 카메라 인식)" if a.cameras else "  (상태 기반)"), fill=(255, 255, 255),
+        dr.text((12, 8), TITLES[a.task] + ("  (삼각대 RGB 카메라 인식)" if a.cameras else "  (상태 기반)"), fill=(255, 255, 255),
                 font=f_big)
         last = pol.log[-1] if pol.log else {}
         status = f"t={env.data.time:5.1f}s   자리 맞춘 기물 {info['n_ok']}/{info['n_target']}   " \
@@ -88,7 +88,7 @@ def main() -> None:
         if a.task == "sort":
             status += f"   인계 {info['n_handed']}/{info['n_total']}"
         dr.text((12, 44), status, fill=(200, 230, 200), font=f_small)
-        dr.text((652, 84), "상공 RGB 카메라 + 마지막 인식 결과(파랑=백, 주황=흑, 글자=종류)", fill=(255, 255, 255), font=f_small)
+        dr.text((652, 84), "삼각대 RGB 카메라 + 마지막 인식 결과(파랑=백, 주황=흑, 글자=종류)", fill=(255, 255, 255), font=f_small)
         if info["success"]:
             dr.text((12, 520), "성공", fill=(120, 255, 120), font=f_big)
         frames.append(np.asarray(canvas))

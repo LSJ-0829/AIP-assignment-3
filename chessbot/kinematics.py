@@ -24,6 +24,10 @@ from chessbot.gripper import gripper_model_path, half_gap_to_angle
 
 ARM_JOINTS = 5
 PAN_AXIS_XY = np.array([0.0388353, 0.0])  # shoulder_pan 축의 위치 (로봇 모델의 shoulder body)
+# 실물 팔로워 캘리브레이션(2026-12-01, lerobot-calibrate)의 관절 범위를 모델 각으로 옮긴 것(2도 여유).
+# 모델 각 = 실물 각 - 관절 영점 차(판 꼭짓점 8곳으로 맞춘 값: 어깨 들기 12.36, 팔꿈치 -0.36, 손목 13.06도).
+# 정책의 IK는 시뮬레이션 관절 한계와 이 범위가 겹치는 곳만 씁니다(실물 모터가 한계에서 잘라 내지 않게).
+REAL_LIMITS_DEG = ((-92.3, 92.3), (-105.1, 80.3), (-95.3, 96.1), (-112.4, 86.2), (-178.0, 178.0))
 
 
 def tcp_rotation(bearing: float, pitch: float, roll: float) -> np.ndarray:
@@ -63,8 +67,9 @@ class ArmKinematics:
         jids = [mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_JOINT, n) for n in names]
         self.qadr = np.array([self.model.jnt_qposadr[j] for j in jids])
         self.vadr = np.array([self.model.jnt_dofadr[j] for j in jids])
-        self.lo = self.model.jnt_range[jids, 0]
-        self.hi = self.model.jnt_range[jids, 1]
+        real = np.radians(np.array(REAL_LIMITS_DEG))
+        self.lo = np.maximum(self.model.jnt_range[jids, 0], real[:, 0])
+        self.hi = np.minimum(self.model.jnt_range[jids, 1], real[:, 1])
         self.w = orientation_weight
 
     def fk(self, q: np.ndarray) -> tuple[np.ndarray, np.ndarray]:

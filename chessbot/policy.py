@@ -2,7 +2,7 @@
 
 정책의 입력은 관측(obs)뿐입니다. info는 평가에만 씁니다.
 - 상태 기반(cameras=False): 관절각 + 기물 자세(번호 → 색·종류는 알려짐). 인식이 완벽할 때의 기준 성능.
-- 카메라 기반(cameras=True): 관절각 + 상공 카메라 RGB(+ 보정 때 찍은 빈 작업대 사진). 기물 위치·색·종류는 perception.detect_pieces.
+- 카메라 기반(cameras=True): 관절각 + 삼각대 카메라 RGB(+ 보정 때 찍은 빈 작업대 사진, 판에 정렬한 카메라 값). 기물 위치·색·종류는 perception.detect_pieces.
 행동은 control_mode="pd_joint_pos"의 관절 목표각 6개(마지막 = 그리퍼 한쪽 손가락 이동량, m)입니다.
 
 구조
@@ -35,7 +35,7 @@ from so101_nexus.observations import JointPositions
 from chessbot.env import LOOK_DEG, ChessConfig, PiecePoses
 from chessbot.gripper import GRIP_HALF_MAX, angle_to_half_gap, half_gap_to_angle
 from chessbot.kinematics import PAN_AXIS_XY, ArmKinematics, bearing_of
-from chessbot.perception import (Detection, OverheadCameraModel, assign_kinds_by_count, detect_pieces,
+from chessbot.perception import (CameraModel, Detection, assign_kinds_by_count, detect_pieces,
                                  detections_from_state)
 from chessbot.scene import COLORS, GRASP_Z, LAYOUT, PIECE_SPECS, ChessLayout, piece_names, start_squares
 
@@ -72,10 +72,19 @@ class PolicyParams:
     setup_order: str = "far_first"  # "far_first" | "storage"
     clear_order: str = "near_first"  # "near_first" | "far_first"
     max_retries: int = 2
-    # 카메라 기반: 놓은 뒤 상공 카메라로 위치를 확인해 목표에서 이보다 벗어나 있으면 다시 집어 놓음(최대 fix_attempts번)
+    # 쥔 뒤 집게 벌림(위치 피드백)으로 빈손을 판단. 실물 V자 그리퍼는 기물을 쥐어도 거의 닫힌 값으로 읽혀(폰 0.9 mm vs
+    # 빈손 0.2 mm) 구분이 안 되므로 실물에서는 끄고, 놓은 뒤 카메라 확인(place_checked)으로 대신합니다.
+    grasp_check: bool = True
+    # 실물: 관절 한계를 시뮬레이션 모델(손목 ±95도)이 아니라 실물 캘리브레이션 범위(손목 -91~107도)로. 손목을 더 굽힐
+    # 수 있어 손끝을 아래로 향한 채(수직) 닿는 칸이 늘어남(1~8랭크 중 5~8랭크와 4랭크 일부)
+    real_limits: bool = False
+    # 카메라 기반: 놓은 뒤 카메라로 위치를 확인해 목표에서 이보다 벗어나 있으면 다시 집어 놓음(최대 fix_attempts번)
     fix_tol: float = 0.004
     fix_attempts: int = 1
     look_wait: int = 14  # 대기 자세에서 새 카메라 프레임을 기다리는 step(카메라 5 Hz = 10 step)
+    # 손목 카메라로 다시 보기(setup, 카메라 모드): 삼각대 분류 점수 1등과 2등의 차이가 이보다 작은 기물만
+    wrist_margin: float = 0.6
+    wrist_max: int = 12  # 한 번에 다시 볼 기물 수 상한(시간)
     idle_poll: int = 10  # sort: 인계 위치가 비었을 때 다시 볼 간격(step)
 
 
@@ -86,8 +95,10 @@ def v1_params(**kw) -> PolicyParams:
 
 class ChessPolicy:
     def __init__(self, config: ChessConfig, params: PolicyParams | None = None, control_dt: float = 0.02,
-                 background: np.ndarray | None = None):
-        """background: 카메라 모드에서 쓰는 빈 작업대 상공 사진(보정 때 한 번 찍음, env.capture_background)."""
+                 background: np.ndarray | None = None, cam: CameraModel | None = None):
+        """background: 카메라 모드에서 쓰는 빈 작업대 사진(보정 때 한 번 찍음, env.capture_background).
+        cam: 카메라 보정값. 빈 작업대 사진을 체스판에 정렬해 구한 것(perception.align_to_board)을 넘깁니다.
+        없으면 배치에 적힌 카메라 값(시뮬레이션 정답)을 씁니다."""
         self.cfg = config
         self.background = background
         self.task = config.task
@@ -95,8 +106,15 @@ class ChessPolicy:
         self.p = params or PolicyParams()
         self.dt = control_dt
         self.kin = ArmKinematics()
+        if self.p.real_limits:
+            from chessbot.kinematics import REAL_LIMITS_DEG
+            real = np.radians(np.array(REAL_LIMITS_DEG))
+            self.kin.lo, self.kin.hi = real[:, 0], real[:, 1]
         self.cameras = config.cameras
-        self.cam = OverheadCameraModel.from_layout(self.L)
+        self.cam = cam or CameraModel.from_layout(self.L)
+        self.classifier = None  # 삼각대 종류 분류기(None = models/kind_classifier.npz). 실물은 실물 사진으로 학습한 것
+        self.wrist_classifier = None  # 손목 분류기(None = models/wrist_classifier.npz)
+        self.servo = None  # 손목 카메라 위치 미세 조정(chessbot.wrist_servo.WristServo). 실물에서 보정 후 씀
         self.pieces = piece_names()
         if not self.cameras:
             obs_list = config.observations
@@ -148,7 +166,8 @@ class ChessPolicy:
         if self.cameras:
             if self.background is None:
                 raise RuntimeError("카메라 모드에는 빈 작업대 사진(background)이 필요합니다")
-            self.last_scan = detect_pieces(self.obs["overhead"], self.background, self.cam, self.L)
+            self.last_scan = detect_pieces(self.cam.undistort(np.asarray(self.obs["tripod"])), self.background,
+                                           self.cam, self.L, classifier=self.classifier)
             return self.last_scan
         return detections_from_state(np.asarray(self.obs[self.sl_pieces], dtype=np.float64), self.pieces, self.L)
 
@@ -223,16 +242,21 @@ class ChessPolicy:
         return self._reach_cache[key]
 
     # ------------------------------------------------------------------ 자세 고르기
-    def _rolls_for(self, xy, near: float, pitch: float) -> list[float]:
+    def _rolls_for(self, xy, near: float, pitch: float, axis: float | None = None) -> list[float]:
         """집게 닫힘축 방향을 정하는 roll 후보(가까운 것부터).
 
         - 손끝이 아래를 향하면(pitch 90도) 닫힘축을 판 대각선(45도)으로: 이웃 칸 기물에서 가장 멉니다.
           대각선 2개 x 180도 뒤집기 = 후보 4개. 손목 카메라 받침이 어깨에 닿는 roll은 stations에서 뺍니다.
+        - axis(닫힘축 월드 각)를 주면 아래를 향해 잡을 때 그 방향으로 둡니다(나이트: 머리 방향과 직각).
         - 기울여 잡을 때는 닫힘축을 수평 접선 방향(roll 0 / -180도)으로 둡니다. 팔 관절이 5개라 기울인 채 닫힘축을
           다른 방향으로 돌리면 닫힘축이 수평에서 기울어, 쥘 때 기물을 비스듬히 눌러 넘어뜨립니다.
         """
         b = bearing_of(np.array([xy[0], xy[1], 0.0]))
-        if self.p.diagonal and pitch > 85 * DEG and pitch < 95 * DEG:
+        vertical = 85 * DEG < pitch < 95 * DEG
+        if axis is not None and vertical:
+            # 닫힘축을 정해 준 방향(월드 각, 180도 주기)으로. 나이트: 머리가 향한 방향과 직각 = 머리 양옆 평평한 면을 쥠
+            bases = [b + math.pi / 2 - axis]
+        elif self.p.diagonal and vertical:
             bases = [b + math.pi / 2 - th for th in (math.pi / 4, -math.pi / 4)]
         else:
             bases = [0.0]
@@ -245,7 +269,7 @@ class ChessPolicy:
         a = tcp_rotation(bearing_of(np.asarray(pos)), pitch, roll)[:, 2]
         return np.asarray(pos) - a * d
 
-    def stations(self, xy, surface: float, roll_near: float):
+    def stations(self, xy, surface: float, roll_near: float, axis: float | None = None):
         """(잡기/놓기 자세, 직전 자세) 후보를 pitch 시도 순서대로.
 
         받침 가까운 곳이나 먼 곳은 손끝을 아래로 향한 채 높이 들 수 없어서(SO-101 작업 공간), 직전 자세의 거리를
@@ -254,7 +278,7 @@ class ChessPolicy:
         out = []
         for pd in self.p.pitches_deg:
             pitch = pd * DEG
-            for roll in self._rolls_for(xy, roll_near, pitch):
+            for roll in self._rolls_for(xy, roll_near, pitch, axis):
                 st = self._station(xy, surface, pitch, roll)
                 if st is not None:
                     out.append(st)
@@ -284,6 +308,66 @@ class ChessPolicy:
             return None
         return (TcpPose(g, pitch, roll), TcpPose(pre, pitch, roll))
 
+    def servo_pose(self, xy, surface: float, z: float, roll_near: float, axis: float | None = None) -> TcpPose | None:
+        """손목 카메라로 볼 자세: 집기 자세 후보(pitch 순서) 중 높이 z에서 닿는 첫 자세."""
+        for g, _ in self.stations(xy, surface, roll_near, axis):
+            pos = np.array([xy[0], xy[1], z])
+            if self._ok(pos, g.pitch, g.roll):
+                return TcpPose(pos, g.pitch, g.roll)
+        return None
+
+    def servo_xy(self, src: Detection, roll_near: float, label: str = "") -> Generator:
+        """손목 카메라로 기물 위치를 다시 맞춤(chessbot.wrist_servo). 반환값(제너레이터 return): 고친 xy."""
+        from chessbot.kinematics import tcp_rotation
+        from chessbot.wrist_servo import OPEN_HALF, STANDOFF, nearest_head
+        sv = self.servo
+        xy = np.asarray(src.xy, float).copy()
+        top = src.surface + PIECE_SPECS[src.kind].height
+        moved = np.zeros(2)
+        for it in range(sv.iters + 1):
+            pose = self.servo_pose(xy, src.surface, top + STANDOFF, roll_near, self.grip_axis(src))
+            if pose is None:
+                self.log.append({"label": label, "result": "servo_unreachable", "src": src.place})
+                break
+            yield from self.move_to(pose)
+            yield from self.set_grip(OPEN_HALF, 8)
+            yield from self.wait(self.p.look_wait)
+            p_star, _ = sv.for_pitch(pose.pitch)
+            img = np.asarray(self.obs["wrist_camera"])
+            p = nearest_head(img, p_star)
+            if getattr(self, "debug_dir", None):
+                import cv2
+                from chessbot.wrist_servo import detect_heads
+                out = cv2.cvtColor(img, cv2.COLOR_RGB2BGR).copy()
+                for cu, cv_, cr in detect_heads(img):
+                    cv2.circle(out, (int(cu), int(cv_)), int(cr), (0, 0, 255), 1)
+                cv2.drawMarker(out, (int(p_star[0]), int(p_star[1])), (0, 255, 0), cv2.MARKER_CROSS, 20, 2)
+                if p is not None:
+                    cv2.drawMarker(out, (int(p[0]), int(p[1])), (255, 0, 0), cv2.MARKER_CROSS, 20, 2)
+                cv2.imwrite(f"{self.debug_dir}/servo_{label.replace(':', '_')}_{it}.png", out)
+            if p is None:
+                self.log.append({"label": label, "result": "servo_lost", "src": src.place})
+                break
+            err = float(np.linalg.norm(p_star - p))
+            if err < sv.tol_px or it == sv.iters:
+                self.log.append({"label": label, "result": "servo", "src": src.place, "err_px": round(err, 1),
+                                 "moved_mm": np.round(moved * 1000, 1).tolist()})
+                break
+            d = sv.correction_tool(p, pose.pitch)
+            R = tcp_rotation(bearing_of(pose.pos), pose.pitch, pose.roll)
+            dw = (R[:, 0] * d[0] + R[:, 1] * d[1])[:2]
+            xy += dw
+            moved += dw
+        return xy
+
+    def lift_pose(self, g: TcpPose, z_top: float) -> TcpPose:
+        """g에서 연직으로 올라간 자세(같은 pitch·roll). z_top부터 2 cm 위까지 닿는 가장 높은 곳, 없으면 g 그대로."""
+        for z in np.arange(z_top, g.pos[2] + 0.02 - 1e-6, -0.005):
+            pos = np.array([g.pos[0], g.pos[1], z])
+            if self._ok(pos, g.pitch, g.roll):
+                return TcpPose(pos, g.pitch, g.roll)
+        return g
+
     def hover(self, xy, roll_near: float, z_min: float) -> TcpPose:
         """xy 위에서 닿는 가장 높은 자세(carry_z 이하, pitch는 상관없음). 옮기는 동안의 높이를 pitch와 떼어 놓습니다.
 
@@ -303,6 +387,13 @@ class ChessPolicy:
             if best:
                 break
         return best
+
+    @staticmethod
+    def grip_axis(det: Detection) -> float | None:
+        """집게 닫힘축 방향(월드 각). 나이트는 머리가 향한 방향(det.yaw)과 직각, 나머지는 None(기본 규칙)."""
+        if det.kind == "N" and det.yaw is not None:
+            return det.yaw + math.pi / 2
+        return None
 
     def best_pitch(self, xy, surface: float) -> float | None:
         st = self.stations(xy, surface, -math.pi / 2)
@@ -330,7 +421,13 @@ class ChessPolicy:
         open_half = min(GRIP_HALF_MAX, PIECE_SPECS[kind].grip_r + P.open_margin)
         # 판 위처럼 붐비는 곳에서 기울여 잡을 때는 닫힘축이 이웃 칸(같은 랭크) 쪽이라 덜 벌립니다.
         roll_near = self.pose.roll if self.pose is not None else -math.pi / 2
-        s_cands = self.stations(src.xy, src.surface, roll_near)
+        if self.servo is not None and self.cameras and "wrist_camera" in (self.obs or {}):
+            src.xy = yield from self.servo_xy(src, roll_near, label)
+            roll_near = self.pose.roll if self.pose is not None else roll_near
+        s_cands = self.stations(src.xy, src.surface, roll_near, self.grip_axis(src))
+        if kind == "N" and src.yaw is not None:
+            # 나이트는 아래를 향해(머리 방향에 맞춰) 잡을 수 있는 자세를 먼저 씀. 기울여 잡으면 닫힘축을 돌릴 수 없음
+            s_cands.sort(key=lambda st: 0 if abs(st[0].pitch - math.pi / 2) < 5 * DEG else 1)
         if not s_cands:
             self.log.append({"label": label, "result": "unreachable_src", "src": src.place})
             return "unreachable"
@@ -372,20 +469,22 @@ class ChessPolicy:
         yield from self.wait(P.settle_steps)
         yield from self.set_grip(P.grip_close, P.close_steps)
         held = self._measured_half_gap()
-        if held < 0.35 * PIECE_SPECS[kind].body_r:
+        if P.grasp_check and held < 0.35 * PIECE_SPECS[kind].body_r:
             # 빈손: 벌리고 올라감
             yield from self.set_grip(open_half, P.open_steps)
-            qs, _ = self.line_qs(g, pre, P.slow_speed)
+            up = self.lift_pose(g, hov.pos[2])
+            qs, _ = self.line_qs(g, up, P.slow_speed)
             yield from self._run(qs)
-            self.pose = pre
+            self.pose = up
             self.log.append({"label": label, "result": "miss", "src": src.place, "grip": held})
             return "miss"
-        # 3) 들어 올려 옮김
-        for a, b, sp in ((g, pre, P.slow_speed), (pre, hov, P.speed), (hov, hov2, P.speed), (hov2, pre2, P.speed)):
+        # 3) 곧게 위로 들어 올려 옮김(기울여 잡았어도 접근축이 아니라 연직으로 빼서 로봇 쪽으로 끌지 않음)
+        up = self.lift_pose(g, hov.pos[2])
+        for a, b, sp in ((g, up, P.slow_speed), (up, hov, P.speed), (hov, hov2, P.speed), (hov2, pre2, P.speed)):
             qs, _ = self.line_qs(a, b, sp)
             yield from self._run(qs)
         self.pose = pre2
-        if self._measured_half_gap() < 0.35 * PIECE_SPECS[kind].body_r:
+        if P.grasp_check and self._measured_half_gap() < 0.35 * PIECE_SPECS[kind].body_r:
             self.log.append({"label": label, "result": "drop", "src": src.place})
             return "drop"
         # 4) 내려놓고 벌림
@@ -394,7 +493,8 @@ class ChessPolicy:
         self.pose = g2
         yield from self.wait(P.settle_steps)
         yield from self.set_grip(open_half, P.open_steps)
-        for a, b, sp in ((g2, pre2, P.slow_speed), (pre2, hov2, P.speed)):
+        up2 = self.lift_pose(g2, hov2.pos[2])
+        for a, b, sp in ((g2, up2, P.slow_speed), (up2, hov2, P.speed)):
             qs, _ = self.line_qs(a, b, sp)
             yield from self._run(qs)
         self.pose = hov2
@@ -517,11 +617,11 @@ class ChessPolicy:
         stored = [d for d in dets if d.place.startswith("slot:")]
         # 줄 앞에서부터(백 줄 → 흑 줄, 칸 번호 순)
         stored.sort(key=lambda d: (COLORS.index(d.place[5]), int(d.place[6:])))
-        free = {(c, k): start_squares(c, k) for c in COLORS for k in PIECE_SPECS}
+        free = {(c, k): start_squares(c, k, self.L) for c in COLORS for k in PIECE_SPECS}
         occupied = {d.place[3:] for d in dets if d.place.startswith("sq:")}
         # 카메라 인식: 색마다 '남은 시작 칸 수 = 그 종류 기물 수'라는 개수 제약으로 종류를 다시 배정(분류기 점수 합 최대)
         for c in COLORS:
-            counts = {k: sum(s not in occupied for s in start_squares(c, k)) for k in PIECE_SPECS}
+            counts = {k: sum(s not in occupied for s in start_squares(c, k, self.L)) for k in PIECE_SPECS}
             assign_kinds_by_count([d for d in stored if d.color == c], counts)
         plan = []
         for d in stored:
@@ -537,9 +637,67 @@ class ChessPolicy:
             plan.sort(key=lambda t: self.approach_order_key(self.L.square_xy(t[1]), self.L.board_h, placing=True))
         return plan
 
+    # ------------------------------------------------------------------ 손목 카메라로 다시 보기
+    def inspect_pose(self, xy, surface: float) -> TcpPose | None:
+        """기물 바로 위(손끝 아래로, 받침면 + WRIST_HOVER_H). 손목 카메라 사진의 정해진 곳에 그 기물이 보입니다."""
+        from chessbot.wrist import WRIST_HOVER_H
+        pos = np.array([xy[0], xy[1], surface + WRIST_HOVER_H])
+        for roll in self._rolls_for(xy, self.pose.roll if self.pose is not None else -math.pi / 2, math.pi / 2):
+            if self._ok(pos, math.pi / 2, roll):
+                return TcpPose(pos, math.pi / 2, roll)
+        return None
+
+    def move_to(self, target: TcpPose) -> Generator:
+        """지금 자세에서 옮기는 높이로 올라갔다가 target으로(대기 자세면 관절 공간으로 바로)."""
+        if self.pose is None:
+            q_goal, _, _ = self.kin.solve(target.pos, target.pitch, target.roll,
+                                         self.reachable(target.pos, target.pitch, target.roll))
+            yield from self.joint_move(q_goal)
+        else:
+            high = TcpPose(np.array([*self.pose.pos[:2], max(self.pose.pos[2], self.p.carry_z)]), self.pose.pitch,
+                           self.pose.roll)
+            for a, b in ((self.pose, high), (high, target)):
+                qs, _ = self.line_qs(a, b, self.p.speed)
+                yield from self._run(qs)
+        self.pose = target
+
+    def inspect_uncertain(self, dets: list[Detection]) -> Generator:
+        """삼각대 카메라로 종류가 애매한 기물(점수 1·2등 차이 < wrist_margin)을 손목 카메라로 위에서 다시 봅니다.
+        손목 분류 점수를 삼각대 점수에 더해 종류를 다시 정합니다(이후 개수 제약 배정에도 쓰임)."""
+        from chessbot.wrist import default_wrist_classifier, wrist_features
+        clf = self.wrist_classifier or default_wrist_classifier()
+        if not self.cameras or clf is None or "wrist_camera" not in (self.obs or {}):
+            return
+        def margin(d):
+            s = np.sort(d.kind_scores)
+            return s[-1] - s[-2]
+        todo = [d for d in dets if d.kind_scores is not None and not d.place.startswith("sq:")
+                and margin(d) < self.p.wrist_margin]
+        todo = sorted(todo, key=margin)[:self.p.wrist_max]
+        todo.sort(key=lambda d: math.atan2(d.xy[1], d.xy[0]))  # 팔이 덜 돌게 방위 순서로
+        from chessbot.scene import KINDS
+        order = [clf.kinds.index(k) for k in KINDS]
+        for d in todo:
+            pose = self.inspect_pose(d.xy, d.surface)
+            if pose is None:
+                continue
+            yield from self.move_to(pose)
+            yield from self.wait(self.p.look_wait)
+            ws = clf.scores(wrist_features(np.asarray(self.obs["wrist_camera"]))[None])[0][order]
+            before = d.kind
+            d.kind_scores = d.kind_scores + ws
+            d.kind = KINDS[int(np.argmax(d.kind_scores))]
+            d.height = PIECE_SPECS[d.kind].height
+            self.log.append({"label": "inspect", "result": "ok", "src": d.place, "tripod": before, "after": d.kind,
+                             "wrist": KINDS[int(np.argmax(ws))]})
+        if todo:
+            yield from self.go_look()
+
     def _setup_flow(self) -> Generator:
         yield from self.go_look()
-        plan = self.plan_setup(self.scan())
+        dets = self.scan()
+        yield from self.inspect_uncertain(dets)
+        plan = self.plan_setup(dets)
         self.setup_plan = [(d.place, d.color + d.kind, sq) for d, sq in plan]
         for d, sq in plan:
             for attempt in range(self.p.max_retries + 1):

@@ -76,57 +76,109 @@ PIECE_SET: tuple[tuple[str, str], ...] = tuple(
     + [("R1", "R"), ("R2", "R"), ("N1", "N"), ("N2", "N"), ("B1", "B"), ("B2", "B"), ("Q", "Q"), ("K", "K")]
 )
 
-# 시작 배치: 1랭크(백 뒷줄) a..h 파일의 종류, 폰은 2·7랭크
+# 시작 배치의 뒷줄 종류(1랭크 a..h 순서, 또는 판을 옆으로 쓸 때 h파일 1..8랭크 순서). 폰은 그 앞 줄.
 BACK_RANK = ("R", "N", "B", "Q", "K", "B", "N", "R")
 
 
-def start_squares(color: str, kind: str) -> list[str]:
-    """색·종류의 시작 칸 목록(예: 백 나이트 → ['b1', 'g1'])."""
+def start_squares(color: str, kind: str, layout: ChessLayout | None = None) -> list[str]:
+    """색·종류의 시작 칸 목록. 배치(layout.start_on_files)에 따라
+    - False(표준): 백 뒷줄 1랭크·폰 2랭크, 흑 8·7랭크, 뒷줄 종류는 a..h 파일 순서.
+    - True(실물 B팀 판): 백 뒷줄 h파일·폰 g파일, 흑 뒷줄 a파일·폰 b파일, 뒷줄 종류는 1..8랭크 순서."""
+    L = layout or LAYOUT
+    if L.start_on_files:
+        back, pawn = ("h", "g") if color == "w" else ("a", "b")
+        if kind == "P":
+            return [pawn + str(r) for r in range(1, 9)]
+        return [back + str(i + 1) for i, k in enumerate(BACK_RANK) if k == kind]
     rank_back, rank_pawn = ("1", "2") if color == "w" else ("8", "7")
     if kind == "P":
         return [f + rank_pawn for f in "abcdefgh"]
     return ["abcdefgh"[i] + rank_back for i, k in enumerate(BACK_RANK) if k == kind]
 
 
+def camera_axes(pos, target) -> tuple[tuple[float, float, float], tuple[float, float, float]]:
+    """카메라 위치·바라보는 점 → 영상 오른쪽(x)·위쪽(y) 방향(월드). 영상 가로줄은 작업대와 평행(기울임 없음)."""
+    f = [t - p for p, t in zip(pos, target, strict=True)]
+    n = math.sqrt(sum(v * v for v in f))
+    f = [v / n for v in f]
+    x = (f[1], -f[0], 0.0)  # f x (0,0,1)
+    nx = math.hypot(x[0], x[1])
+    x = (x[0] / nx, x[1] / nx, 0.0)
+    y = (x[1] * f[2] - x[2] * f[1], x[2] * f[0] - x[0] * f[2], x[0] * f[1] - x[1] * f[0])  # x × f
+    return x, y
+
+
 @dataclass(frozen=True)
 class ChessLayout:
-    """작업대 배치(m). 기본값은 가정치이므로 실제 작업대를 재서 바꿉니다."""
+    """작업대 배치(m). 원점 = 로봇 받침 중심, +x = 로봇 정면, +y = 로봇 왼쪽, 작업대 윗면 z = 0.
 
-    square: float = 0.025
-    # 판을 로봇에서 이만큼 띄워야 1랭크 가운데 칸에서도 든 기물을 다른 기물 위로 넘길 높이까지 들 수 있습니다
-    # (grid_x0 0.095 → 0.135 탐색, 0.135에서 64칸 모두 닿고 위험한 칸은 d1·e1 두 칸뿐).
-    board_x: tuple[float, float] = (0.125, 0.345)  # 판 바깥 22 cm
-    board_y: tuple[float, float] = (-0.13, 0.13)  # 판 바깥 26 cm
-    board_h: float = 0.010
-    grid_x0: float = 0.135  # a1 칸의 로봇 쪽 모서리 x
-    grid_y0: float = 0.100  # a파일의 왼쪽 모서리 y (파일이 갈수록 -y)
+    기본값은 실물 B팀 작업대(2026-12-01): 칸 2.5 cm(x, 랭크 방향) x 2.7 cm(y, 파일 방향),
+    판의 로봇 쪽 바깥 모서리가 로봇 받침 중심에서 10 cm, 로봇이 판 가운데. 판 글자: 로봇 쪽이 8랭크, 카메라 쪽이 1랭크,
+    로봇 기준 오른쪽(-y)이 a파일. 백(흰색)은 g·h파일(로봇 왼쪽), 흑(주황)은 a·b파일(로봇 오른쪽)에서 시작.
+    판 여백(바깥 모서리와 칸 사이)은 카메라 사진을 판에 정렬해 잰 값입니다(scripts/real_setup.py layout).
+    """
+
+    square_x: float = 0.025  # 칸 크기(x, 랭크가 바뀌는 방향)
+    square_y: float = 0.027  # 칸 크기(y, 파일이 바뀌는 방향)
+    # 판 윗면 바깥: 사진 정렬로 잰 값(로봇 쪽 여백 1.4 cm, 카메라 쪽 2.2 cm, 양옆 2.45 cm).
+    # 판 위치: 실물에서 집게 끝을 칸 영역 네 꼭짓점에 손으로 대어 잰 값(2026-12-01, scripts/teach_corners.py).
+    # 판을 로봇 쪽으로 옮기기 전·후 두 번(8점)을 함께 맞춰 관절 영점·집게 길이·판 위치를 정함(잔차 RMS 4 mm).
+    # 칸 영역 로봇 쪽 모서리 x = 12.9 cm. 판이 0.9도 돌아 있음(배치에는 반영 안 함, 끝 칸에서 약 1.6 mm).
+    board_x: tuple[float, float] = (0.1152, 0.3512)
+    board_y: tuple[float, float] = (-0.1324, 0.1326)
+    board_h: float = 0.025  # 판 두께(실측 2.5 cm)
+    grid_x0: float = 0.1292  # 8x8 칸 영역의 로봇 쪽 모서리 x
+    grid_y0: float = -0.1079  # 8x8 칸 영역의 -y 쪽 모서리 y (g5 집기 시험에서 5 mm 보정)
+    rank1_far: bool = True  # True: 1랭크가 로봇에서 먼 쪽(카메라 쪽)
+    file_a_negy: bool = True  # True: a파일이 -y(로봇 오른쪽)
+    start_on_files: bool = True  # 시작 배치가 파일 방향(백 h·g파일, 흑 a·b파일). False면 표준(1·2랭크 / 8·7랭크)
     slot_pitch: float = 0.026
-    slot_x0: float = 0.050  # 보관 줄 0번 칸 중심 x
+    slot_x0: float = 0.0652  # 보관 줄 0번 칸 중심 x (판과 함께 옮김, 실물 위치는 아직 미정)
     slot_lines_y: tuple[float, float] = (0.150, 0.178)  # 백 보관 줄 두 줄의 y (흑은 부호 반대)
     slots_per_line: int = 8
     tile: float = 0.022  # 보관·인계 타일 한 변
     tile_h: float = 0.004
-    handoff_xy: tuple[float, float] = (0.250, -0.165)
-    overhead_cam_pos: tuple[float, float, float] = (0.195, 0.0, 0.66)
-    overhead_fovy: float = 32.0
-    overhead_size: tuple[int, int] = (640, 480)  # (가로, 세로)
+    handoff_xy: tuple[float, float] = (0.2652, -0.1602)
+    # 삼각대 카메라: 판 건너편(로봇 맞은편)에서 로봇 쪽을 비스듬히 내려다봄. 실물에서는 위치를 재지 않고
+    # 매번 빈 판 사진을 체스판(22 x 26 cm)에 정렬해 자세를 구합니다(perception.align_to_board).
+    # 아래 값은 2026-12-01 실물 삼각대를 판에 정렬해 구한 자세(시뮬레이션 카메라 = 실물과 같은 시점). 실물에서는
+    # 정렬 때 '대략 이쪽에 있다'는 기준(판의 네 방향 중 어느 쪽인지 가림)으로만 씁니다.
+    cam_pos: tuple[float, float, float] = (0.672, -0.097, 0.528)
+    cam_target: tuple[float, float, float] = (0.141, 0.024, 0.0)  # 화면 가운데가 향하는 점
+    cam_fovy: float = 36.2  # 실물 C270을 판에 정렬해 구한 초점거리(738 px)의 세로 화각
+    cam_size: tuple[int, int] = (640, 480)  # (가로, 세로)
     park_x: float = -0.45  # 쓰지 않는 기물을 둘 곳(카메라 밖, 팔이 가지 않는 로봇 뒤)
 
     # --- 칸·보관 자리 좌표 ---
-    def square_xy(self, sq: str) -> tuple[float, float]:
+    def _ij(self, sq: str) -> tuple[int, int]:
+        """칸 이름 → (x 방향 칸 번호 0..7, y 방향 칸 번호 0..7)."""
         f = "abcdefgh".index(sq[0])
         r = int(sq[1]) - 1
-        return (self.grid_x0 + self.square * (r + 0.5), self.grid_y0 - self.square * (f + 0.5))
+        return (7 - r if self.rank1_far else r), (f if self.file_a_negy else 7 - f)
+
+    def square_xy(self, sq: str) -> tuple[float, float]:
+        i, j = self._ij(sq)
+        return (self.grid_x0 + self.square_x * (i + 0.5), self.grid_y0 + self.square_y * (j + 0.5))
+
+    @property
+    def grid_x1(self) -> float:
+        return self.grid_x0 + 8 * self.square_x
+
+    @property
+    def grid_y1(self) -> float:
+        return self.grid_y0 + 8 * self.square_y
 
     def all_squares(self) -> list[str]:
         return [f + str(r) for r in range(1, 9) for f in "abcdefgh"]
 
     def xy_to_square(self, x: float, y: float) -> str | None:
-        r = math.floor((x - self.grid_x0) / self.square)
-        f = math.floor((self.grid_y0 - y) / self.square)
-        if 0 <= r < 8 and 0 <= f < 8:
-            return "abcdefgh"[f] + str(r + 1)
-        return None
+        i = math.floor((x - self.grid_x0) / self.square_x)
+        j = math.floor((y - self.grid_y0) / self.square_y)
+        if not (0 <= i < 8 and 0 <= j < 8):
+            return None
+        r = 7 - i if self.rank1_far else i
+        f = j if self.file_a_negy else 7 - j
+        return "abcdefgh"[f] + str(r + 1)
 
     @property
     def n_slots(self) -> int:
@@ -218,7 +270,7 @@ def build_scene_xml(robot_xml_path: str, scene_option_xml: str, layout: ChessLay
         x, y = L.square_xy(sq)
         f, r = "abcdefgh".index(sq[0]), int(sq[1]) - 1
         rgba = DARK_SQ if (f + r) % 2 == 0 else LIGHT_SQ  # a1 = 어두운 칸
-        parts.append(f'<geom type="box" size="{L.square / 2} {L.square / 2} 0.0002" pos="{x} {y} {L.board_h + 0.0002}" '
+        parts.append(f'<geom type="box" size="{L.square_x / 2} {L.square_y / 2} 0.0002" pos="{x} {y} {L.board_h + 0.0002}" '
                      f'rgba="{rgba}" contype="0" conaffinity="0"/>')
     # 보관 타일(흑·백 각 16칸)과 인계 타일
     th = L.tile_h / 2
@@ -242,8 +294,9 @@ def build_scene_xml(robot_xml_path: str, scene_option_xml: str, layout: ChessLay
         {piece_geoms_xml(c, k)}
     </body>""")
 
-    cx, cy, cz = L.overhead_cam_pos
-    w, h = L.overhead_size
+    cx, cy, cz = L.cam_pos
+    w, h = L.cam_size
+    xa, ya = camera_axes(L.cam_pos, L.cam_target)
     return f"""<mujoco model="chess_workbench">
   <include file="{robot_xml_path}"/>
   {scene_option_xml}
@@ -261,8 +314,8 @@ def build_scene_xml(robot_xml_path: str, scene_option_xml: str, layout: ChessLay
     <light name="top" pos="0.2 0 1.2" dir="0 0 -1" diffuse="0.30 0.30 0.30" castshadow="true"/>
     <light name="side" pos="-0.4 0.5 0.9" dir="0.5 -0.5 -0.8" diffuse="0.18 0.18 0.18" castshadow="false"/>
     <geom name="table" type="plane" size="1.2 1.2 0.01" material="tabletop" friction="0.6 0.005 0.0001"/>
-    <camera name="overhead" pos="{cx} {cy} {cz}" xyaxes="0 -1 0 1 0 0" fovy="{L.overhead_fovy}"
-      resolution="{w} {h}"/>
+    <camera name="tripod" pos="{cx} {cy} {cz}" xyaxes="{' '.join(f'{v:.6f}' for v in (*xa, *ya))}"
+      fovy="{L.cam_fovy}" resolution="{w} {h}"/>
     <camera name="overview" pos="-0.30 -0.42 0.48" xyaxes="0.75 -0.66 0 0.38 0.43 0.82" fovy="45"/>
     <camera name="front" pos="0.62 0.0 0.36" xyaxes="0 1 0 -0.55 0 0.84" fovy="48"/>
     {"".join("    " + p + chr(10) for p in parts)}

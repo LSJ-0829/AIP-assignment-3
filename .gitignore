@@ -2,3 +2,4 @@ __pycache__/
 *.pyc
 outputs/parallel_gripper_backup/
 outputs/videos/parallel_gripper_backup/
+outputs/real/

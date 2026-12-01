@@ -26,7 +26,12 @@ def run_episode(config: ChessConfig, seed: int, params: PolicyParams | None = No
     env = env or make_env(config, render=frame_cb is not None)
     obs, info = env.reset(seed=seed)
     background = env.capture_background() if config.cameras else None  # 보정 때 찍는 빈 작업대 사진
-    pol = ChessPolicy(config, params, control_dt=env.control_dt, background=background)
+    cam = None
+    if config.cameras:
+        # 실물과 같은 절차: 빈 작업대 사진을 체스판에 정렬해 카메라 자세를 구함(배치에 적힌 카메라 값은 쓰지 않음)
+        from chessbot.perception import align_to_board
+        cam, _, _ = align_to_board(background, config.layout)
+    pol = ChessPolicy(config, params, control_dt=env.control_dt, background=background, cam=cam)
     t0 = time.time()
     steps = 0
     idle_after_done = 0

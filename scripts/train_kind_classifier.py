@@ -1,4 +1,4 @@
-"""기물 종류 분류기(perception.KindClassifier) 학습 + 상공 RGB 인식 점검.
+"""기물 종류 분류기(perception.KindClassifier) + 나이트 머리 방향 학습, 삼각대 RGB 인식 점검.
 
 시뮬레이션에서 기물을 자리(판 칸·보관 칸·인계 위치)에 무작위로 세운 장면을 찍어 학습 자료를 만듭니다.
 실물에서는 같은 흐름으로 '실제 상공 사진 + 사람이 단 종류'를 모아 다시 학습하면 됩니다(팀 계획의 캡처 학습).
@@ -25,8 +25,8 @@ sys.path.insert(0, str(ROOT))
 
 import chessbot  # noqa: E402,F401
 from chessbot.env import ChessConfig  # noqa: E402
-from chessbot.perception import (DEFAULT_CLASSIFIER, KindClassifier, OverheadCameraModel,  # noqa: E402
-                                 find_pieces, piece_patch, sites)
+from chessbot.perception import (DEFAULT_CLASSIFIER, KindClassifier, _geometry,  # noqa: E402
+                                 align_to_board, find_pieces, piece_patch, sites)
 from chessbot.rollout import make_env  # noqa: E402
 
 
@@ -48,13 +48,19 @@ def random_scene(env, rng: np.random.Generator, fill: float) -> None:
 
 def collect(env, bg, cam, n_scenes: int, seed: int, fill: float):
     rng = np.random.default_rng(seed)
-    X, y, stats = [], [], {"gt": 0, "found": 0, "miss": 0, "false": 0, "pos_err": [], "color_ok": 0}
+    X, y, yaw, stats = [], [], [], {"gt": 0, "found": 0, "miss": 0, "false": 0, "pos_err": [], "color_ok": 0}
+    g = _geometry(cam, env.config.layout)
     for _ in range(n_scenes):
         random_scene(env, rng, fill)
-        rgb = env.render_overhead()
+        rgb = env.render_tripod()
         found, mask = find_pieces(rgb, bg, cam, env.config.layout)
-        gt = [(env.piece_pose(i)[:2], env.pieces[i][1], env.pieces[i][2]) for i in range(len(env.pieces))
-              if env.piece_pose(i)[0] > -0.2]
+        gt = []
+        for i in range(len(env.pieces)):
+            p = env.piece_pose(i)
+            if p[0] > -0.2:
+                w, qx, qy, qz = p[3:7]
+                gt.append((p[:2], env.pieces[i][1], env.pieces[i][2],
+                           math.atan2(2 * (w * qz + qx * qy), 1 - 2 * (qy * qy + qz * qz))))
         stats["gt"] += len(gt)
         used = set()
         for st, xy, color in found:
@@ -67,10 +73,12 @@ def collect(env, bg, cam, n_scenes: int, seed: int, fill: float):
             stats["found"] += 1
             stats["pos_err"].append(d[j])
             stats["color_ok"] += color == gt[j][1]
-            X.append(KindClassifier.features(piece_patch(rgb, mask, xy, st.surface, cam)))
+            X.append(KindClassifier.features(piece_patch(rgb, mask, xy, st.surface, cam, g)))
             y.append(gt[j][2])
+            u, _ = g.axes(xy)
+            yaw.append(gt[j][3] - math.atan2(u[1], u[0]))
         stats["miss"] += len(gt) - len(used)
-    return np.array(X), np.array(y), stats
+    return np.array(X), np.array(y), np.array(yaw), stats
 
 
 def main() -> None:
@@ -85,19 +93,26 @@ def main() -> None:
     env = make_env(ChessConfig(task="setup", cameras=True))
     env.reset(seed=0)
     bg = env.capture_background()
-    cam = OverheadCameraModel.from_layout(env.config.layout)
+    cam, err, _ = align_to_board(bg, env.config.layout)  # 실물과 같게: 빈 판 사진을 체스판에 정렬한 카메라
+    print(f"체스판 정렬: 재투영 오차 {err:.2f} px, 카메라 위치 {np.round(cam.pos, 3)}")
     t0 = time.time()
-    Xtr, ytr, _ = collect(env, bg, cam, a.train, 1000, a.fill)
-    Xte, yte, st = collect(env, bg, cam, a.test, 2000, a.fill)
+    Xtr, ytr, wtr, _ = collect(env, bg, cam, a.train, 1000, a.fill)
+    Xte, yte, wte, st = collect(env, bg, cam, a.test, 2000, a.fill)
     clf = KindClassifier.fit(Xtr, ytr, ridge=a.ridge, meta={"train_scenes": a.train, "fill": a.fill})
+    clf.fit_yaw(Xtr[ytr == "N"], wtr[ytr == "N"], ridge=a.ridge)
     pred = np.array(clf.predict(Xte))
     acc = float((pred == yte).mean())
+    kn = yte == "N"
+    d = (clf.rel_yaw(Xte[kn]) - wte[kn] + math.pi / 2) % math.pi - math.pi / 2  # 180도 주기 오차
+    yerr = np.degrees(np.abs(d))
     clf.save(a.out)
     err = np.array(st["pos_err"]) * 1000
     print(f"학습 {len(ytr)}개, 시험 {len(yte)}개 ({time.time() - t0:.0f}s)")
     print(f"검출: 정답 {st['gt']}, 찾음 {st['found']}, 놓침 {st['miss']}, 헛검출 {st['false']}")
     print(f"위치 오차 mm: 평균 {err.mean():.2f}, 95% {np.percentile(err, 95):.2f}, 최대 {err.max():.2f}")
     print(f"색 정확도 {st['color_ok'] / max(1, st['found']):.4f}, 종류 정확도 {acc:.4f}")
+    print(f"나이트 머리 방향(180도 주기) 오차: 중앙값 {np.median(yerr):.1f}도, 80% {np.percentile(yerr, 80):.1f}도, "
+          f"30도 안 {np.mean(yerr < 30):.3f} ({kn.sum()}개)")
     kinds = sorted(set(yte))
     print("혼동(행=정답, 열=예측):", kinds)
     for k in kinds:

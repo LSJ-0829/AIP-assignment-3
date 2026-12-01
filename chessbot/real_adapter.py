@@ -1,6 +1,7 @@
 """시뮬레이션 관절값 ↔ 실물 SO-101(lerobot) 관절값 어댑터.
 
-팀 로봇의 캘리브레이션 파일(calibration/follower.json, lerobot `lerobot-calibrate` 결과)에 맞춰 시뮬레이션 정책의 출력
+팀 로봇의 캘리브레이션 파일(lerobot `lerobot-calibrate` 결과, 기본 ~/.cache/huggingface/lerobot/calibration/
+robots/so_follower/follower.json)에 맞춰 시뮬레이션 정책의 출력
 (관절 5개 rad + 그리퍼 집게 회전각 rad)을 lerobot `SO101Follower.send_action()`이 받는 값으로 바꿉니다.
 
 lerobot SO101Follower의 단위(use_degrees=True, 기본값)
@@ -33,7 +34,9 @@ from chessbot.gripper import GRIP_ANGLE_MAX, GRIP_ANGLE_MIN
 JOINTS = ("shoulder_pan", "shoulder_lift", "elbow_flex", "wrist_flex", "wrist_roll", "gripper")
 BODY = JOINTS[:5]
 MAX_RES = 4095  # STS3215 12비트 엔코더 최댓값
-DEFAULT_CALIBRATION = Path(__file__).resolve().parents[1] / "calibration" / "follower.json"
+# lerobot-calibrate --robot.type=so101_follower --robot.id=follower 가 저장하는 곳(2026-12-01 캘리브레이션).
+LEROBOT_CALIBRATION = Path.home() / ".cache/huggingface/lerobot/calibration/robots/so_follower/follower.json"
+DEFAULT_CALIBRATION = LEROBOT_CALIBRATION
 
 
 @dataclass(frozen=True)

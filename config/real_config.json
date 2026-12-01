@@ -1,0 +1,18 @@
+{
+  "port": "/dev/ttyACM0",
+  "robot_id": "follower",
+  "calibration": "~/.cache/huggingface/lerobot/calibration/robots/so_follower/follower.json",
+  "tripod_url": "http://127.0.0.1:8765",
+  "wrist_url": "http://127.0.0.1:8766",
+  "gripper_closed_pct": 0.0,
+  "gripper_open_pct": 100.0,
+  "gripper_open_angle": 2.1031217486531673,
+  "joint_offsets_deg": [
+    0.0,
+    12.36,
+    -0.36,
+    13.06,
+    0.0
+  ],
+  "speed_scale": 0.3
+}
