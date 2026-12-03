@@ -99,8 +99,8 @@ def main() -> None:
                 if c is None:
                     print(f"  {name}: 목표 위치 보정 없음({how})")
                     continue
-                _, res = SS.look(run, base, wrist, c, f"view_{name}")
-                print(f"  {name}: 칸 덩어리 {len(res['cells'])}개, 말 덩어리 {len(res['pieces'])}개 "
+                _, ana = SS.look(run, base, wrist, c, f"view_{name}")
+                print(f"  {name}: 칸 덩어리 {len(ana['cells'])}개, 말 덩어리 {len(ana['pieces'])}개 "
                       f"→ {SS.DEBUG_DIR / ('strip_view_' + name + '.png')}")
                 continue
             if a.align:
