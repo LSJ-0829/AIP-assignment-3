@@ -177,7 +177,7 @@ def main() -> None:
                     servo.save()
                     print(f"  {q}: p_star {np.round(p0, 1)}  넓이 {area}")
                 g = run.pick(q)
-                if g < 1.4:  # 쥐면 1.9 안팎, 빈손 0.9(2026-12-04 b5)
+                if g < 1.05:  # 쥐면 1.2~1.9(가는 주황 폰 1.2), 빈손 0.9(2026-12-04)
                     raise SystemExit(f"{q}에서 다시 집기 실패(그리퍼 {g:.1f}): 폰은 {q}에 있을 것. "
                                      f"이어서: --src {q} --skip-done")
             run.place(a.src)
