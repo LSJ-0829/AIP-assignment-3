@@ -42,7 +42,7 @@ def main() -> None:
     pose = V.camera_pose(bv)
     taught_px = {s: pose.project(t.spot_base(s) + T.SPOT_BIAS)[0] for s in STORAGE["w"] + STORAGE["b"]
                  if s in data["squares"]}
-    res = S.compute_slots(rgb, bv, t.M, taught_px)
+    res = S.compute_slots(rgb, bv, t.M, taught_px, spot_bias=T.SPOT_BIAS)
     img = rgb.copy()
     for s in res["strips"]:
         cv2.polylines(img, [s.corners.astype(np.int32)], True, (255, 0, 0), 2)

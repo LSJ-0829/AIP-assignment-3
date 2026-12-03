@@ -4,7 +4,8 @@
   1) 파란 덩어리의 네 모서리 → 2열 x 8행 격자(평면 원근 변환) → 칸 가운데 사진 좌표,
   2) 삼각대 3D 자세(판 꼭짓점으로 구함)로 그 픽셀을 책상 면(판 윗면 - 판 두께)에 투영 → 판 좌표계(m),
   3) 가르친 64칸 손끝으로 맞춘 '칸 번호 → 로봇 xy' 1차식으로 로봇 좌표.
-번호(기존 규칙): 카메라 쪽 끝 줄이 0·1, 그 줄에서 판 쪽 칸이 짝수(0), 바깥쪽이 홀수(1), 다음 줄 2·3 ... 로봇 쪽으로.
+번호: 카메라 쪽 끝 줄이 0·1, 그 줄에서 바깥쪽 칸이 짝수(0), 판 쪽 칸이 홀수(1), 다음 줄 2·3 ... 로봇 쪽으로.
+(2026-12-04 사용자 결정: 문서의 '0 = 판 쪽'이 아니라 지금까지 텔레옵으로 가르쳐 로봇이 놓아 온 대로 '0 = 바깥쪽')
 어느 띠가 흰(sw)/주황(sb)인지는 가르친 sw0·sb0 위치가 어느 띠에 가까운지로 정함.
 판 밖은 1차식을 바깥으로 늘려 쓰는 것이라 1 cm 안팎 치우칠 수 있음(예전 SPOT_BIAS) → 2단계에서 손목으로 맞춤.
 """
@@ -75,8 +76,9 @@ def find_strips(rgb: np.ndarray, bv: V.BoardView, min_area: int = 2000) -> list[
 
 
 def cell_px(strip: Strip, idx: int) -> np.ndarray:
-    """칸 번호(0~15) → 사진 좌표. 행 = idx // 2(카메라 쪽 0), 열 = idx % 2(판 쪽 0)."""
-    r, c = divmod(idx, 2)
+    """칸 번호(0~15) → 사진 좌표. 행 = idx // 2(카메라 쪽 0). 격자 열 0 = 판 쪽이라 짝수 번호(바깥쪽) = 격자 열 1."""
+    r, k = divmod(idx, 2)
+    c = 1 - k
     p = np.array([[[c + 0.5, r + 0.5]]], float)
     return cv2.perspectiveTransform(p, strip.H)[0, 0]
 
@@ -97,9 +99,11 @@ def board_m_to_robot(p_board: np.ndarray, M: np.ndarray) -> np.ndarray:
     return fr @ M
 
 
-def compute_slots(rgb: np.ndarray, bv: V.BoardView, M: np.ndarray, taught_px: dict[str, np.ndarray]) -> dict:
+def compute_slots(rgb: np.ndarray, bv: V.BoardView, M: np.ndarray, taught_px: dict[str, np.ndarray],
+                  spot_bias=(0.0, 0.0, 0.0)) -> dict:
     """{'w': [16개 {'px', 'board', 'robot'}], 'b': [...]} 와 띠 목록. taught_px: 가르친 sw0·sb0의 사진 좌표(색 정하기용)."""
     pose = V.camera_pose(bv)
+    spot_bias = np.asarray(spot_bias, float)
     strips = find_strips(rgb, bv)
     if len(strips) < 2:
         return {"strips": strips}
@@ -112,6 +116,8 @@ def compute_slots(rgb: np.ndarray, bv: V.BoardView, M: np.ndarray, taught_px: di
         for idx in range(16):
             px = cell_px(strips[si], idx)
             pb = pixel_to_table(pose, px)
-            cells.append({"px": px, "board": pb, "robot": board_m_to_robot(pb, M)})
+            # 판 밖 치우침 보정: 가르친 손끝→판 좌표 1차식이 카메라와 파일 방향으로 약 1 cm 어긋남(real_tasks.SPOT_BIAS,
+            # 2026-12-04 두 띠 모두 y가 +15 mm 안팎으로 같은 쪽에 치우쳐 나옴 → 띠가 아니라 식의 치우침)
+            cells.append({"px": px, "board": pb, "robot": board_m_to_robot(pb - spot_bias, M)})
         res[col] = cells
     return res
