@@ -226,7 +226,7 @@ def look_preset(run, look, src: str) -> None:
         frames.append(wrist.grab())
         time.sleep(0.1)
     rgb = np.median(np.stack(frames), axis=0).astype(np.uint8)
-    r = loc.locate(rgb, [src]).get(src)
+    r = loc.find_pieces(rgb).get(src)  # 덩어리마다 받침 → 칸(칸 가운데서 벗어난 말도)
     if r is None:
         print(f"  [대기 사진] {src}: 받침을 못 찾음 → 기록 자세로")
     elif not r["ok"]:
