@@ -60,7 +60,16 @@ def storage_z(pl, xy=None, name: str | None = None) -> float:
         adj["_z_m"] = round(float(pl.tip("sw1")[0][2]), 4)
         adj["_z_note"] = "sw0(출발점 sw1 자세 높이)에서 사용자가 좋다고 한 높이"
         save_adjust(adj)
-    z0 = float(adj["_z_m"]) + float(adj.get("_z_mm", {}).get(name, 0.0)) / 1000 if name else float(adj["_z_m"])
+    z0 = float(adj["_z_m"])
+    if name:
+        zmm = adj.get("_z_mm", {})
+        if name in zmm:  # 사람이 맞춘 칸별 높이
+            z0 += float(zmm[name]) / 1000
+        elif len(name) > 2 and name[:2] in ("sw", "sb") and name[2:].isdigit():
+            # 줄(행)에 따라 고르게: 카메라 쪽 끝 줄 0 mm(sw0에서 맞음) → 로봇 쪽 끝 줄 _z_row_end_mm(sw14·sb14에서 맞음).
+            # 2026-12-04: 가운데 sb8이 너무 높았음(보정 0)
+            row = int(name[2:]) // 2
+            z0 += float(adj.get("_z_row_end_mm", -10.0)) * row / 7.0 / 1000
     if xy is None or "_z_anchor_xy" not in adj:
         return z0
     sx, sy = model_z_slope(pl)
