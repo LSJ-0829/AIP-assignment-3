@@ -153,21 +153,31 @@ def main() -> None:
             missing = [q for q in todo if HS.HoverServo.empty_image(q) is None or not pl.has(q)]
             if missing:
                 raise SystemExit(f"빈 자리 사진 또는 기록 자세가 없는 칸: {missing} → 먼저 empty --only ...")
+            # J(손 1 cm당 사진 이동)는 칸마다 재지 않음: ±1 cm 작은 이동이 관절 유격에 먹혀 들쭉날쭉(2026-12-04
+            # c3·f3·b5에서 두 축 사이 각 13~56도). 맞춤은 사진을 보며 되풀이해 J가 조금 틀려도 수렴하므로
+            # d4에서 잘 잰 값(90도 묶음, 두 축 93도) 하나를 모든 칸에 씀.
+            J_def = servo.cal.get("J_default") or (servo.cal.get("bins", {}).get("90") or {}).get("J")
+            if J_def is None:
+                raise SystemExit("기본 J가 없음: 먼저 star --src d4 --bins 90")
+            servo.cal["J_default"] = J_def
             print("잴 칸:", " ".join(todo))
             input(f"판에는 {a.src} 가운데 폰 하나만 두고(잴 칸들은 비우고) Enter ")
             run.pick(a.src)
             for q in todo:
                 run.place(q)  # 로봇이 놓은 자리 = 가르친 자세의 가운데
                 run.grip(a.open, 0.4)
-                res = measure_here(run, wrist, pl, q)
-                if isinstance(res, str):
-                    print(f"  {q}: {res} → 저장 안 함")
+                time.sleep(0.6)
+                p0, area = piece_centroid(grab_median(wrist), HS.HoverServo.empty_image(q))
+                if p0 is None:
+                    print(f"  {q}: 폰을 못 찾음 → 저장 안 함")
                 else:
-                    p0, J, area = res
-                    done[q] = {"p_star": p0.tolist(), "J": J.tolist(), "area": area}
+                    done[q] = {"p_star": p0.tolist(), "J": J_def, "area": area}
                     servo.save()
-                    print(f"  {q}: p_star {np.round(p0, 1)}  J(px/cm) {np.round(J / 100, 1).tolist()}  넓이 {area}")
-                run.pick(q)
+                    print(f"  {q}: p_star {np.round(p0, 1)}  넓이 {area}")
+                g = run.pick(q)
+                if g < 1.4:  # 쥐면 1.9 안팎, 빈손 0.9(2026-12-04 b5)
+                    raise SystemExit(f"{q}에서 다시 집기 실패(그리퍼 {g:.1f}): 폰은 {q}에 있을 것. "
+                                     f"이어서: --src {q} --skip-done")
             run.place(a.src)
             print(f"저장: {HS.CAL_FILE} (잰 칸 {len(done)}개: {' '.join(sorted(done))})")
         elif a.cmd == "star":
