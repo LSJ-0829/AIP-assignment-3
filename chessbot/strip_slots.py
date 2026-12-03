@@ -35,17 +35,36 @@ def save_adjust(d: dict) -> None:
     ADJUST_FILE.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
-def storage_z(pl, ref: str = "sw1") -> float:
-    """보관 칸 집기·놓기 손끝 높이(로봇 z, m). 2026-12-04 사용자: sw0(출발점 sw1 자세 높이)가 좋으니 sw·sb 모두 이 높이로
-    고정(sw14 등은 가르친 높이가 덜 내려감). config/strip_slot_adjust.json의 "_z_m"이 있으면 그 값."""
+_Z_SLOPE: tuple | None = None
+
+
+def model_z_slope(pl) -> tuple[float, float]:
+    """판 64칸 손끝(실제로는 모두 판 윗면 같은 높이)에 맞춘 평면의 기울기(dz/dx, dz/dy). 팔 모델 높이 오차가 위치에 따라
+    기울어 있음(2026-12-04: x 1 cm당 +1.1 mm → 같은 모델 높이면 로봇 가까운 sw14가 sw0보다 약 17 mm 높게 내려감)."""
+    global _Z_SLOPE
+    if _Z_SLOPE is None:
+        from chessbot.taught import ORDER
+        P = np.array([pl.tip(s)[0] for s in ORDER if pl.has(s)])
+        A = np.column_stack([P[:, 0], P[:, 1], np.ones(len(P))])
+        c, *_ = np.linalg.lstsq(A, P[:, 2], rcond=None)
+        _Z_SLOPE = (float(c[0]), float(c[1]))
+    return _Z_SLOPE
+
+
+def storage_z(pl, xy=None) -> float:
+    """보관 칸 집기·놓기 손끝 모델 높이(m) at 로봇 xy. 기준: 사용자가 좋다고 한 sw0(모델 z 39.8 mm, 그때 위치 _z_anchor_xy)에서
+    판 기울기(model_z_slope)만큼 바뀜 → 실제로는 모든 칸이 같은 높이. config/strip_slot_adjust.json "_z_m"·"_z_anchor_xy"."""
     adj = load_adjust()
-    if "_z_m" in adj:
-        return float(adj["_z_m"])
-    z = float(pl.tip(ref)[0][2])
-    adj["_z_m"] = round(z, 4)
-    adj["_z_note"] = f"{ref} 가르친 손끝 높이(sw0 계산 칸의 출발점), sw·sb 집기·놓기 공통"
-    save_adjust(adj)
-    return z
+    if "_z_m" not in adj:
+        adj["_z_m"] = round(float(pl.tip("sw1")[0][2]), 4)
+        adj["_z_note"] = "sw0(출발점 sw1 자세 높이)에서 사용자가 좋다고 한 높이"
+        save_adjust(adj)
+    z0 = float(adj["_z_m"])
+    if xy is None or "_z_anchor_xy" not in adj:
+        return z0
+    sx, sy = model_z_slope(pl)
+    ax, ay = adj["_z_anchor_xy"]
+    return z0 + sx * (float(xy[0]) - ax) + sy * (float(xy[1]) - ay)
 
 
 def board_dirs(M: np.ndarray) -> tuple[np.ndarray, np.ndarray]:

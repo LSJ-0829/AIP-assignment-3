@@ -38,7 +38,7 @@ def set_slot(run, name: str, res: dict, data: dict) -> tuple[str, tuple[float, f
     """run의 수평 오프셋·높이 보정을 그 계산 칸에 맞춰 두고 (출발점, dxy, 목표 xy) 반환. 높이는 보관 칸 공통(S.storage_z)."""
     base, dxy, target = slot_target(name, res, data)
     run.dxy = dxy
-    run.zoff = S.storage_z(run.pl) - float(run.pl.tip(base)[0][2])
+    run.zoff = S.storage_z(run.pl, target) - float(run.pl.tip(base)[0][2])
     return base, dxy, target
 
 
