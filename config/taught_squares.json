@@ -213,53 +213,55 @@
   },
   "g1": {
    "raw": {
-    "shoulder_pan.pos": 25.231,
-    "shoulder_lift.pos": -16.042,
-    "elbow_flex.pos": 49.39,
-    "wrist_flex.pos": 81.71,
-    "wrist_roll.pos": -40.747,
+    "shoulder_pan.pos": 25.109,
+    "shoulder_lift.pos": -14.377,
+    "elbow_flex.pos": 48.102,
+    "wrist_flex.pos": 81.329,
+    "wrist_roll.pos": -40.869,
     "gripper.pos": 21.904
    },
    "q_model_deg": [
-    25.23,
-    -28.4,
-    49.75,
-    68.65,
-    -40.75
+    25.11,
+    -26.74,
+    48.46,
+    68.27,
+    -40.87
    ],
    "time": "2026-12-03T22:16:00",
    "teleop": true,
    "tip_mm": [
-    155.5,
-    -55.2,
-    43.9
+    158.3,
+    -56.2,
+    43.8
    ],
-   "verticalized": "2026-12-04T06:34:51"
+   "verticalized": "2026-12-04T06:34:51",
+   "autocal": "2026-12-04T06:47:14 놓인 폰 [-2.8, 1.0] mm 보정"
   },
   "h1": {
    "raw": {
-    "shoulder_pan.pos": 32.879,
-    "shoulder_lift.pos": -8.258,
-    "elbow_flex.pos": 41.577,
-    "wrist_flex.pos": 81.738,
-    "wrist_roll.pos": -40.747,
+    "shoulder_pan.pos": 32.548,
+    "shoulder_lift.pos": -7.046,
+    "elbow_flex.pos": 40.493,
+    "wrist_flex.pos": 81.608,
+    "wrist_roll.pos": -41.078,
     "gripper.pos": 8.088
    },
    "q_model_deg": [
-    32.88,
-    -20.62,
-    41.94,
-    68.68,
-    -40.75
+    32.55,
+    -19.41,
+    40.85,
+    68.55,
+    -41.08
    ],
    "time": "2026-12-03T22:16:10",
    "teleop": true,
    "tip_mm": [
-    160.1,
-    -78.6,
+    162.6,
+    -79.2,
     46.8
    ],
-   "verticalized": "2026-12-04T06:34:51"
+   "verticalized": "2026-12-04T06:34:51",
+   "autocal": "2026-12-04T06:47:48 놓인 폰 [-2.4, 0.6] mm 보정"
   },
   "a2": {
    "raw": {
@@ -335,53 +337,55 @@
   },
   "d2": {
    "raw": {
-    "shoulder_pan.pos": -12.923,
-    "shoulder_lift.pos": -10.865,
-    "elbow_flex.pos": 46.399,
-    "wrist_flex.pos": 79.527,
-    "wrist_roll.pos": -45.934,
+    "shoulder_pan.pos": -14.215,
+    "shoulder_lift.pos": -12.396,
+    "elbow_flex.pos": 47.703,
+    "wrist_flex.pos": 79.757,
+    "wrist_roll.pos": -47.225,
     "gripper.pos": 14.575
    },
    "q_model_deg": [
-    -12.92,
-    -23.23,
-    46.76,
-    66.47,
-    -45.93
+    -14.21,
+    -24.76,
+    48.06,
+    66.7,
+    -47.22
    ],
    "time": "2026-12-03T22:16:41",
    "teleop": true,
    "tip_mm": [
-    172.9,
-    30.6,
+    169.4,
+    32.9,
     41.2
    ],
-   "verticalized": "2026-12-04T06:34:51"
+   "verticalized": "2026-12-04T06:34:51",
+   "autocal": "2026-12-04T06:48:25 놓인 폰 [3.5, -2.4] mm 보정"
   },
   "e2": {
    "raw": {
-    "shoulder_pan.pos": -1.758,
-    "shoulder_lift.pos": -13.809,
-    "elbow_flex.pos": 47.55,
-    "wrist_flex.pos": 81.32,
-    "wrist_roll.pos": -47.868,
+    "shoulder_pan.pos": -2.363,
+    "shoulder_lift.pos": -14.484,
+    "elbow_flex.pos": 48.095,
+    "wrist_flex.pos": 81.451,
+    "wrist_roll.pos": -48.472,
     "gripper.pos": 2.359
    },
    "q_model_deg": [
-    -1.76,
-    -26.17,
-    47.91,
-    68.26,
-    -47.87
+    -2.36,
+    -26.84,
+    48.45,
+    68.39,
+    -48.47
    ],
    "time": "2026-12-03T22:16:50",
    "teleop": true,
    "tip_mm": [
-    171.9,
-    3.9,
+    170.6,
+    5.3,
     44.0
    ],
-   "verticalized": "2026-12-04T06:34:51"
+   "verticalized": "2026-12-04T06:34:51",
+   "autocal": "2026-12-04T06:49:00 놓인 폰 [1.3, -1.4] mm 보정"
   },
   "f2": {
    "raw": {
@@ -556,28 +560,29 @@
   },
   "e3": {
    "raw": {
-    "shoulder_pan.pos": -0.791,
-    "shoulder_lift.pos": -6.468,
-    "elbow_flex.pos": 40.941,
-    "wrist_flex.pos": 80.583,
-    "wrist_roll.pos": -28.352,
+    "shoulder_pan.pos": -0.977,
+    "shoulder_lift.pos": -1.282,
+    "elbow_flex.pos": 35.943,
+    "wrist_flex.pos": 80.395,
+    "wrist_roll.pos": -28.538,
     "gripper.pos": 14.406
    },
    "q_model_deg": [
-    -0.79,
-    -18.83,
-    41.3,
-    67.52,
-    -28.35
+    -0.98,
+    -13.64,
+    36.3,
+    67.33,
+    -28.54
    ],
    "time": "2026-12-03T22:19:23",
    "teleop": true,
    "tip_mm": [
-    186.0,
-    1.9,
+    196.4,
+    2.5,
     44.6
    ],
-   "verticalized": "2026-12-04T06:34:51"
+   "verticalized": "2026-12-04T06:34:51",
+   "autocal": "2026-12-04T06:43:31 놓인 폰 [-10.3, -0.7] mm 보정"
   },
   "f3": {
    "raw": {
@@ -607,53 +612,55 @@
   },
   "g3": {
    "raw": {
-    "shoulder_pan.pos": 17.846,
-    "shoulder_lift.pos": 3.157,
-    "elbow_flex.pos": 31.429,
-    "wrist_flex.pos": 80.469,
-    "wrist_roll.pos": -22.725,
+    "shoulder_pan.pos": 17.092,
+    "shoulder_lift.pos": 5.226,
+    "elbow_flex.pos": 29.202,
+    "wrist_flex.pos": 80.621,
+    "wrist_roll.pos": -23.478,
     "gripper.pos": 12.805
    },
    "q_model_deg": [
-    17.85,
-    -9.2,
-    31.79,
-    67.41,
-    -22.72
+    17.09,
+    -7.13,
+    29.56,
+    67.56,
+    -23.48
    ],
    "time": "2026-12-03T22:19:33",
    "teleop": true,
    "tip_mm": [
-    197.4,
-    -51.2,
-    44.4
+    202.1,
+    -50.4,
+    44.3
    ],
-   "verticalized": "2026-12-04T06:34:51"
+   "verticalized": "2026-12-04T06:34:51",
+   "autocal": "2026-12-04T06:44:01 놓인 폰 [-4.8, -0.8] mm 보정"
   },
   "h3": {
    "raw": {
-    "shoulder_pan.pos": 26.286,
-    "shoulder_lift.pos": 10.678,
-    "elbow_flex.pos": 23.893,
-    "wrist_flex.pos": 80.484,
-    "wrist_roll.pos": -19.648,
+    "shoulder_pan.pos": 25.348,
+    "shoulder_lift.pos": 12.015,
+    "elbow_flex.pos": 22.295,
+    "wrist_flex.pos": 80.741,
+    "wrist_roll.pos": -20.585,
     "gripper.pos": 12.468
    },
    "q_model_deg": [
-    26.29,
-    -1.68,
-    24.25,
-    67.42,
-    -19.65
+    25.35,
+    -0.34,
+    22.65,
+    67.68,
+    -20.59
    ],
    "time": "2026-12-03T22:19:40",
    "teleop": true,
    "tip_mm": [
-    201.6,
-    -80.6,
-    42.2
+    205.5,
+    -79.2,
+    42.1
    ],
-   "verticalized": "2026-12-04T06:34:51"
+   "verticalized": "2026-12-04T06:34:51",
+   "autocal": "2026-12-04T06:44:35 놓인 폰 [-3.9, -1.4] mm 보정"
   },
   "a4": {
    "raw": {

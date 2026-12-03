@@ -109,7 +109,15 @@ def main() -> None:
                 if r is not None and fixed:
                     run.preset[sq] = tuple(r["dxy"])
                 if run.pick(sq) < 1.05:
-                    raise SystemExit(f"{sq}에서 다시 집기 실패: 폰은 {sq}에 있음")
+                    # 한 번 더: 대기 자세에서 폰이 지금 어디 있는지 다시 보고 그 자리로(집다가 조금 밀렸을 수 있음)
+                    r2 = look_offset(sq)
+                    if r2 is None:
+                        raise SystemExit(f"{sq}에서 다시 집기 실패, 폰이 안 보임(쓰러졌거나 밀림)")
+                    print(f"  {sq}: 다시 집기 실패 → 폰 위치 다시 봄 ({np.round(r2['dxy'] * 1000, 1).tolist()} mm), 한 번 더")
+                    if r2["ok"]:
+                        run.preset[sq] = tuple(r2["dxy"])
+                    if run.pick(sq) < 1.05:
+                        raise SystemExit(f"{sq}에서 다시 집기 두 번 실패: 폰은 {sq}에 있음")
         run.place(a.src)
         run.go_look()
         print("끝. 결과(mm):", {k: (None if v is None else [round(x, 1) for x in v]) for k, v in report.items()})
