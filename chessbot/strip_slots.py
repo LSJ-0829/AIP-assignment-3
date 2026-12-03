@@ -1,0 +1,117 @@
+"""삼각대 사진에서 파란 보관 띠를 찾아 칸(보관 자리) 좌표를 계산(2026-12-04, 1단계: 대략 위치).
+
+보관 띠를 파랗게 칠해(흰 말이 흰 종이 위에서 안 보여서) 색으로 띠를 갈라낼 수 있게 됨. 띠마다
+  1) 파란 덩어리의 네 모서리 → 2열 x 8행 격자(평면 원근 변환) → 칸 가운데 사진 좌표,
+  2) 삼각대 3D 자세(판 꼭짓점으로 구함)로 그 픽셀을 책상 면(판 윗면 - 판 두께)에 투영 → 판 좌표계(m),
+  3) 가르친 64칸 손끝으로 맞춘 '칸 번호 → 로봇 xy' 1차식으로 로봇 좌표.
+번호(기존 규칙): 카메라 쪽 끝 줄이 0·1, 그 줄에서 판 쪽 칸이 짝수(0), 바깥쪽이 홀수(1), 다음 줄 2·3 ... 로봇 쪽으로.
+어느 띠가 흰(sw)/주황(sb)인지는 가르친 sw0·sb0 위치가 어느 띠에 가까운지로 정함.
+판 밖은 1차식을 바깥으로 늘려 쓰는 것이라 1 cm 안팎 치우칠 수 있음(예전 SPOT_BIAS) → 2단계에서 손목으로 맞춤.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import cv2
+import numpy as np
+
+from chessbot import board_vision as V
+
+ROWS, COLS = 8, 2
+BOARD_THICK = 0.025  # m, chessbot.taught.BOARD_H와 같음
+
+
+@dataclass
+class Strip:
+    corners: np.ndarray  # (4, 2) 사진 좌표: [카메라쪽-판쪽, 카메라쪽-바깥, 로봇쪽-바깥, 로봇쪽-판쪽]
+    H: np.ndarray  # 격자(u = 열 0~2, v = 행 0~8) → 사진
+    area: int
+
+
+def blue_mask(rgb: np.ndarray) -> np.ndarray:
+    hsv = cv2.cvtColor(cv2.GaussianBlur(rgb, (5, 5), 0), cv2.COLOR_RGB2HSV)
+    m = cv2.inRange(hsv, (90, 50, 60), (130, 255, 255))
+    return cv2.morphologyEx(m, cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8))
+
+
+def _quad(mask_k: np.ndarray) -> np.ndarray:
+    """덩어리 → 네 모서리(볼록 껍질을 4점으로 줄임, 안 되면 최소 사각형)."""
+    cnt, _ = cv2.findContours(mask_k, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    hull = cv2.convexHull(max(cnt, key=cv2.contourArea))
+    peri = cv2.arcLength(hull, True)
+    for eps in (0.02, 0.03, 0.05, 0.08):
+        ap = cv2.approxPolyDP(hull, eps * peri, True)
+        if len(ap) == 4:
+            return ap.reshape(4, 2).astype(float)
+    return cv2.boxPoints(cv2.minAreaRect(hull)).astype(float)
+
+
+def find_strips(rgb: np.ndarray, bv: V.BoardView, min_area: int = 2000) -> list[Strip]:
+    m = blue_mask(rgb)
+    n, lab, st, _ = cv2.connectedComponentsWithStats(m, 8)
+    ks = sorted((k for k in range(1, n) if st[k, cv2.CC_STAT_AREA] >= min_area), key=lambda k: -st[k, cv2.CC_STAT_AREA])[:2]
+    board_c = bv.to_img([[4.0, 4.0]])[0]
+    out = []
+    for k in ks:
+        q = _quad((lab == k).astype(np.uint8))
+        # 긴 변 방향 = 행(8칸). 꼭짓점 순서를 [카메라쪽-판쪽, 카메라쪽-바깥, 로봇쪽-바깥, 로봇쪽-판쪽]으로
+        c = q.mean(0)
+        ang = np.arctan2(q[:, 1] - c[1], q[:, 0] - c[0])
+        q = q[np.argsort(ang)]  # 둘레 순서
+        e = [np.linalg.norm(q[(i + 1) % 4] - q[i]) for i in range(4)]
+        if e[0] + e[2] > e[1] + e[3]:  # q0→q1이 짧은 변(칸 2개 폭)이 되게
+            q = np.roll(q, -1, axis=0)
+        # 짧은 변 두 개: (q0,q1), (q2,q3). 카메라 쪽(사진 아래, y 큼) 짧은 변을 앞에
+        if q[0:2, 1].mean() < q[2:4, 1].mean():
+            q = q[[2, 3, 0, 1]]
+        # 그 짧은 변에서 판 쪽 점을 [0]으로
+        if np.linalg.norm(q[0] - board_c) > np.linalg.norm(q[1] - board_c):
+            q = q[[1, 0, 3, 2]]
+        src = np.array([[0, 0], [COLS, 0], [COLS, ROWS], [0, ROWS]], float)  # (열, 행)
+        H, _ = cv2.findHomography(src, q)
+        out.append(Strip(q, H, int(st[k, cv2.CC_STAT_AREA])))
+    return out
+
+
+def cell_px(strip: Strip, idx: int) -> np.ndarray:
+    """칸 번호(0~15) → 사진 좌표. 행 = idx // 2(카메라 쪽 0), 열 = idx % 2(판 쪽 0)."""
+    r, c = divmod(idx, 2)
+    p = np.array([[[c + 0.5, r + 0.5]]], float)
+    return cv2.perspectiveTransform(p, strip.H)[0, 0]
+
+
+def pixel_to_table(pose: V.CamPose, xy, z: float = -BOARD_THICK) -> np.ndarray:
+    """사진 픽셀 → 판 좌표계(m)에서 높이 z 평면 위의 점."""
+    R, _ = cv2.Rodrigues(pose.rvec)
+    t = pose.tvec.reshape(3)
+    C = -R.T @ t
+    d = R.T @ (np.linalg.inv(pose.K) @ np.array([xy[0], xy[1], 1.0]))
+    s = (z - C[2]) / d[2]
+    return C + s * d
+
+
+def board_m_to_robot(p_board: np.ndarray, M: np.ndarray) -> np.ndarray:
+    """판 좌표계(m) → 로봇 xy(m). M: [f, r, 1] → 로봇 xy(가르친 64칸 손끝으로 맞춘 1차식, 칸 가운데 = 번호)."""
+    fr = np.array([p_board[0] / V.SQ_U - 0.5, p_board[1] / V.SQ_V - 0.5, 1.0])
+    return fr @ M
+
+
+def compute_slots(rgb: np.ndarray, bv: V.BoardView, M: np.ndarray, taught_px: dict[str, np.ndarray]) -> dict:
+    """{'w': [16개 {'px', 'board', 'robot'}], 'b': [...]} 와 띠 목록. taught_px: 가르친 sw0·sb0의 사진 좌표(색 정하기용)."""
+    pose = V.camera_pose(bv)
+    strips = find_strips(rgb, bv)
+    if len(strips) < 2:
+        return {"strips": strips}
+    # 가르친 sw0가 더 가까운 띠 = 흰 줄
+    d0 = [np.linalg.norm(s.corners.mean(0) - taught_px["sw0"]) for s in strips]
+    w_i = int(np.argmin(d0))
+    res = {"strips": strips, "w_strip": w_i}
+    for col, si in (("w", w_i), ("b", 1 - w_i)):
+        cells = []
+        for idx in range(16):
+            px = cell_px(strips[si], idx)
+            pb = pixel_to_table(pose, px)
+            cells.append({"px": px, "board": pb, "robot": board_m_to_robot(pb, M)})
+        res[col] = cells
+    return res
