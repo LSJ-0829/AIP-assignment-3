@@ -96,7 +96,7 @@ class Runner:
         """실물 그리퍼 lerobot 값(0~100). 로봇이 없으면 nan."""
         if self.r.robot is None:
             return float("nan")
-        return float(self.r.robot.get_observation()["gripper.pos"])
+        return float(self.r._io(lambda: self.r.robot.get_observation())["gripper.pos"])
 
     def lift_of(self, name: str) -> float:
         """자리별 들기 높이(기록 자세 위, m). 판 밖(작업대 위 보관·인계 자리)은 판 두께만큼 더 들어
