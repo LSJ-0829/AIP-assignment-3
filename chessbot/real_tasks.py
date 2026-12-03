@@ -27,6 +27,7 @@ import cv2
 import numpy as np
 
 from chessbot import board_vision as V
+from chessbot import wrist_board as WB
 from chessbot.real_io import REAL_DIR
 from chessbot.taught import HAND, N_SLOTS, STORAGE, is_square
 from chessbot.wrist_check import WristGripChecker
@@ -146,6 +147,11 @@ class RealTasks:
             img = cv2.imread(str(BOARD_EMPTY_FILE))
             c = np.load(BOARD_EMPTY_CORNERS)
             self.board_empty = (cv2.cvtColor(img, cv2.COLOR_BGR2RGB), self._bv_from_corners(c))
+        # 손목 카메라 판 인식(대기 자세에서 위에서 내려다봄, chessbot.wrist_board): 보정·빈 판 사진이 있으면 삼각대와 합침
+        self.wrist_board = WB.WristBoard.load() if wrist is not None else None
+        self.wrist_empty = None
+        if self.wrist_board is not None and WB.EMPTY_FILE.exists():
+            self.wrist_empty = cv2.cvtColor(cv2.imread(str(WB.EMPTY_FILE)), cv2.COLOR_BGR2RGB)
         STOP.unlink(missing_ok=True)
 
     # ---- 로봇 좌표 → 판 좌표계(카메라 투영용)
@@ -183,10 +189,15 @@ class RealTasks:
             cv2.imwrite(str(stem) + "_raw.png", cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR))
         if bv is None and not save:
             return None  # 기다리는 중: 손이 판을 가린 것 → 다시 봄
+        if bv is None and self.board_empty is not None:
+            # 말이 많으면(시작 배치 등) 판 꼭짓점이 가려 못 찾음: 삼각대는 고정이라 빈 판 사진 때 판 위치를 씀
+            bv = self.board_empty[1]
+            self.log.add(step="snap", warn="삼각대가 판 꼭짓점을 못 찾음 → 빈 판 사진 때 판 위치로 봄")
         if bv is None:
             raise RuntimeError(f"판을 찾지 못함({stem}_raw.png): 사람이나 팔이 판을 가리는지 확인")
         emp = V.warp_to(self.board_empty[0], self.board_empty[1], bv) if self.board_empty else None
         pieces, fg = V.detect(rgb, bv, empty_board=emp)
+        pieces = self._merge_wrist(pieces, bv, stem if save else None)
         view = View(rgb, bv, V.camera_pose(bv), pieces, fg)
         if not save:
             return view
@@ -197,6 +208,33 @@ class RealTasks:
                 self.log.add(step="snap", warn=f"삼각대/판이 빈 자리 사진 때보다 {shift:.1f} px 움직임: run_task.py empty 다시")
         cv2.imwrite(str(stem) + ".png", cv2.cvtColor(self._draw(view), cv2.COLOR_RGB2BGR))
         return view
+
+    def _merge_wrist(self, pieces: list, bv: V.BoardView, stem) -> list:
+        """손목 카메라로 본 칸을 삼각대 결과에 합침(합집합). 두 카메라가 다 본 칸은 손목 색을 씀(위에서 가까이 봄).
+        2026-12-04 시험 배치 9개: 삼각대 3/9(한 줄로 선 말 가림, 밝은 칸 위 흰 말), 손목 9/9 헛검출 0."""
+        if self.wrist_board is None or self.wrist_empty is None or self.run.where is not None:
+            return pieces  # 손목 보정이 없거나 팔이 대기 자세가 아님
+        try:
+            w = self.wrist.grab()
+        except OSError as exc:
+            self.log.add(step="snap", warn=f"손목 카메라 오류: {exc}")
+            return pieces
+        wp, wfg = WB.detect(w, self.wrist_board, self.wrist_empty)
+        tri = {p.square: p.color for p in pieces}
+        wr = {p.square: p.color for p in wp}
+        if stem is not None:
+            cv2.imwrite(str(stem) + "_wrist.png", cv2.cvtColor(WB.draw(w, self.wrist_board, wp, wfg), cv2.COLOR_RGB2BGR))
+            self.log.add(step="snap", tripod=tri, wrist=wr)
+        out = []
+        for p in pieces:
+            if p.square in wr:
+                p.color = wr[p.square]
+            out.append(p)
+        for q in wp:
+            if q.square not in tri:
+                out.append(V.PieceSeen(square=q.square, color=q.color, uv=q.uv, foot_xy=bv.to_img(q.uv)[0],
+                                       area=0, off_center=0.0))
+        return sorted(out, key=lambda p: (p.square[1], p.square[0]))
 
     def _draw(self, view: View) -> np.ndarray:
         img = V.draw(view.rgb, view.bv, view.pieces, view.fg)
