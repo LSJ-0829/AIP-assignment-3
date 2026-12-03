@@ -355,6 +355,40 @@ class RealTasks:
                 return False
         return False
 
+    def slot_seen_occupied(self, spot: str) -> bool | None:
+        """손목 카메라로 보관 자리가 차 있는지(chessbot.hover_servo.occupied). 손목·보정 없으면 None(기록을 믿음)."""
+        servo = getattr(self.run, "servo", None)
+        if servo is None or self.wrist is None:
+            return None
+        occ, frac = servo.occupied(self.run, spot, self.wrist)
+        self.log.add(step="slot_check", spot=spot, occupied=occ, frac=round(frac, 3))
+        return occ
+
+    def pick_free_slot(self, color: str, fill_gaps: bool) -> int | None:
+        """기록상 다음 빈 자리부터, 손목으로 보고 실제로 차 있으면 기록을 고치고 다음 자리로(2026-12-04: 기록과 실제가 달랐음)."""
+        while True:
+            k = next_free(self.state, color, fill_gaps=fill_gaps)
+            if k is None:
+                return None
+            occ = self.slot_seen_occupied(STORAGE[color][k])
+            if not occ:  # 비었거나 판단 못 함(기록을 믿음)
+                return k
+            self.state[color][k] = "?"
+            save_state(self.state)
+            self.log.add(step="slot_check", note=f"{STORAGE[color][k]}가 실제로 차 있어 다음 자리로")
+
+    def scan_storage(self, colors=("w", "b")) -> dict:
+        """보관 줄 전체를 손목으로 훑어 기록을 실제대로(판단 못 한 자리는 기록 그대로)."""
+        for c in colors:
+            for k, spot in enumerate(STORAGE[c]):
+                if not self.run.pl.has(spot):
+                    continue
+                occ = self.slot_seen_occupied(spot)
+                if occ is not None:
+                    self.state[c][k] = "?" if occ else None
+        save_state(self.state)
+        return self.state
+
     def stop_requested(self) -> bool:
         return STOP.exists()
 
@@ -386,7 +420,7 @@ class RealTasks:
             if seen is None:
                 self.log.add(step="sort", error="인계 기물을 기다리다 시간 초과")
                 break
-            k = next_free(self.state, seen.color)
+            k = self.pick_free_slot(seen.color, fill_gaps=False)
             if k is None:
                 self.log.add(step="sort", error=f"{seen.color} 보관 줄이 가득 참")
                 break
@@ -437,7 +471,7 @@ class RealTasks:
             for sq, color in todo:
                 if self.stop_requested():
                     break
-                k = next_free(self.state, color, fill_gaps=True)
+                k = self.pick_free_slot(color, fill_gaps=True)
                 if k is None:
                     self.log.add(step="clear", error=f"{color} 보관 줄이 가득 참")
                     full = True

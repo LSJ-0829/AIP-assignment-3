@@ -193,6 +193,35 @@ class HoverServo:
             return None, fill
         return p, fill
 
+    OCC_FRAC = 0.25  # 말이 놓일 곳 둘레(원) 중 바뀐 화소 비율이 이보다 크면 '차 있음'
+
+    def occupied(self, run, name: str, wrist) -> tuple[bool | None, float]:
+        """name 자리 위(들기 높이, 집게 벌림)로 가서 손목 사진을 빈 자리 사진과 맞춰 비교: 말이 놓일 곳(p_star) 둘레가
+        바뀌었으면 차 있음. (True/False, 비율) 또는 판단 못 하면(빈 자리 사진·보정 없음, 정렬 실패) (None, 0)."""
+        empty = self.empty_image(name)
+        c, _ = self.for_spot(name, run.pl)
+        if empty is None or c is None:
+            return None, 0.0
+        run.dxy = (0.0, 0.0)
+        run.go_hover(name)
+        run.grip(run.a.open, 0.4)
+        time.sleep(0.4)
+        rgb = wrist.grab()
+        m = changed_mask(rgb, empty)
+        if last_ecc < MIN_ECC:
+            return None, 0.0
+        p = np.array(c["p_star"], float)
+        r_px = float(np.linalg.norm(np.array(c["J"], float), axis=0).mean()) * PIECE_R_M * 1.2
+        h, w = m.shape
+        yy, xx = np.mgrid[0:h, 0:w]
+        disc = np.hypot(xx - p[0], yy - p[1]) < r_px
+        frac = float(m[disc].mean()) if disc.any() else 0.0
+        DEBUG_DIR.mkdir(parents=True, exist_ok=True)
+        vis = cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
+        cv2.circle(vis, tuple(int(v) for v in p), int(r_px), (0, 0, 255) if frac > self.OCC_FRAC else (0, 255, 0), 2)
+        cv2.imwrite(str(DEBUG_DIR / f"occ_{name}.png"), vis)
+        return frac > self.OCC_FRAC, frac
+
     def align(self, run, name: str, wrist, log=print) -> tuple[float, float]:
         """run(taught_pick.Runner)이 name 위(go_hover, 집게 벌림)에 있을 때 호출. 손을 옮기고 최종 dxy(월드 m)를 반환.
         못 찾거나 너무 멀면 (0, 0)(가르친 자세 그대로)."""
