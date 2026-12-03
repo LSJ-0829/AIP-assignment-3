@@ -1,0 +1,162 @@
+"""집기 직전 손목 맞춤(chessbot.hover_servo) 보정. 대기 자세에서 시작해 끝나면 대기 자세로 돌아옵니다.
+
+    conda activate chess
+    python scripts/hover_servo_cal.py empty                # 1) 판을 비우고: 64칸 위에서 빈 칸 손목 사진(약 10분)
+    python scripts/hover_servo_cal.py empty --spots all    #    보관 sw/sb·인계 hand 자리까지(그 자리도 비울 것)
+    python scripts/hover_servo_cal.py empty --only d4 e2   #    몇 자리만 다시
+    python scripts/hover_servo_cal.py star --src d4        # 2) 판에 폰 하나만 d4 가운데: 로봇이 그 폰을 기울기 묶음마다
+                                                           #    대표 칸에 놓아 보며 p_star(가운데 기물이 보이는 곳)·J(손 1 cm당 사진 이동) 측정
+    python scripts/hover_servo_cal.py test d4              # 3) d4 위에서 맞춤만 해 보기(내려가지 않음)
+결과: outputs/real/hover_empty/<자리>.png, outputs/real/hover_servo.json, 확인 사진 outputs/real/hover_servo_last/
+집게 벌림·들기 높이는 chess_tidy와 같아야 합니다(--open 20, --lift 0.08 기본값).
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+import time
+from pathlib import Path
+from types import SimpleNamespace
+
+import cv2
+import numpy as np
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "scripts"))
+
+from chessbot import hover_servo as HS  # noqa: E402
+from chessbot.real_io import RealConfig, RealRobot, RemoteCamera, real_look_deg  # noqa: E402
+from chessbot.taught import ORDER, SPOTS, TaughtPlanner, load_taught  # noqa: E402
+from taught_pick import Runner  # noqa: E402
+
+
+def grab_median(wrist, n: int = 3) -> np.ndarray:
+    fs = []
+    for _ in range(n):
+        fs.append(wrist.grab())
+        time.sleep(0.1)
+    return np.median(np.stack(fs), axis=0).astype(np.uint8)
+
+
+def piece_centroid(rgb: np.ndarray, empty: np.ndarray) -> tuple[np.ndarray | None, int]:
+    """판에 폰 하나만 있을 때: 바뀐 화소 중 가장 큰 덩어리의 중심."""
+    m = HS.changed_mask(rgb, empty)
+    n, lab, stats, cents = cv2.connectedComponentsWithStats(m, 8)
+    if n <= 1:
+        return None, 0
+    k = 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))
+    return cents[k].astype(float), int(stats[k, cv2.CC_STAT_AREA])
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("cmd", choices=("empty", "star", "test"))
+    ap.add_argument("square", nargs="?", default="d4")
+    ap.add_argument("--spots", choices=("board", "all"), default="board")
+    ap.add_argument("--only", nargs="*", default=None)
+    ap.add_argument("--src", default="d4", help="star: 폰을 처음 놓아 둘 칸")
+    ap.add_argument("--lift", type=float, default=0.08)
+    ap.add_argument("--open", type=float, default=20.0)
+    ap.add_argument("--speed", type=float, default=0.025)
+    ap.add_argument("--joint-speed", type=float, default=20.0)
+    a = ap.parse_args()
+    ra = SimpleNamespace(lift=a.lift, open=a.open, release=None, close=0.0, speed=a.speed, joint_speed=a.joint_speed,
+                         check_dz=0.01, grasp_dz=0.0)
+
+    cfg = RealConfig.load()
+    data = load_taught()
+    wrist = RemoteCamera(cfg.wrist_url)
+    robot = RealRobot(cfg)
+    pl = TaughtPlanner(data, robot.adapter, cfg.joint_offsets_deg)
+    run = Runner(robot, pl, ra)
+    spots = a.only or (ORDER if a.spots == "board" else SPOTS)
+    spots = [s for s in spots if pl.has(s)]
+    try:
+        robot.move_slowly(np.array([*np.radians(real_look_deg()), run.g]), deg_per_s=12)
+        run.q = robot.read_q()[:5]
+        if a.cmd == "empty":
+            input(f"{len(spots)}개 자리 위에서 빈 자리 사진을 찍습니다. 그 자리들을 모두 비웠으면 Enter ")
+            HS.EMPTY_DIR.mkdir(parents=True, exist_ok=True)
+            for i, sq in enumerate(spots):
+                run.dxy = (0.0, 0.0)
+                run.go_hover(sq)
+                run.grip(a.open, 0.4)
+                time.sleep(0.5)
+                img = grab_median(wrist)
+                cv2.imwrite(str(HS.EMPTY_DIR / f"{sq}.png"), cv2.cvtColor(img, cv2.COLOR_RGB2BGR))
+                print(f"  [{i + 1}/{len(spots)}] {sq} 저장", flush=True)
+        elif a.cmd == "star":
+            groups: dict[str, list[str]] = {}
+            for sq in spots:
+                groups.setdefault(HS.pitch_bin(pl.tip(sq)[1]), []).append(sq)
+            reps = {}
+            for b, sqs in groups.items():
+                tips = np.array([pl.tip(s)[0] for s in sqs])
+                reps[b] = sqs[int(np.argmin(np.linalg.norm(tips - tips.mean(0), axis=1)))]
+            print("기울기 묶음(도): " + ", ".join(f"{b}: {len(groups[b])}자리 → 대표 {reps[b]}" for b in sorted(groups)))
+            missing = [r for r in reps.values() if HS.HoverServo.empty_image(r) is None]
+            if missing:
+                raise SystemExit(f"빈 자리 사진이 없는 대표 자리: {missing} → 먼저 empty")
+            input(f"판(과 대표 자리)에는 {a.src} 가운데 폰 하나만 두고 Enter ")
+            servo = HS.HoverServo.load() or HS.HoverServo({"bins": {}})
+            servo.cal.update(open_pct=a.open, lift=a.lift)
+            run.pick(a.src)
+            for b in sorted(reps):
+                r = reps[b]
+                run.place(r)  # 로봇이 놓은 자리 = 가르친 자세의 가운데
+                run.grip(a.open, 0.4)
+                empty = HS.HoverServo.empty_image(r)
+                _, rot = pl.tip(r)
+                A = HS.tool_axes(rot)
+                time.sleep(0.6)
+                p0, area = piece_centroid(grab_median(wrist), empty)
+                if p0 is None:
+                    print(f"  {b}도 {r}: 폰을 못 찾음, 건너뜀")
+                    run.pick(r)
+                    continue
+                cols = []
+                for k in range(2):
+                    pts = []
+                    for sgn in (+1, -1):
+                        run.set_offset(r, tuple(A[:, k] * 0.01 * sgn))
+                        time.sleep(0.6)
+                        p, _ = piece_centroid(grab_median(wrist), empty)
+                        pts.append(p)
+                    cols.append(None if any(p is None for p in pts) else (pts[0] - pts[1]) / 0.02)
+                run.set_offset(r, (0.0, 0.0))
+                if any(c is None for c in cols):
+                    print(f"  {b}도 {r}: 손을 옮긴 뒤 폰을 놓침, 건너뜀")
+                else:
+                    J = np.array(cols).T
+                    servo.cal["bins"][b] = {"p_star": p0.tolist(), "J": J.tolist(), "square": r, "area": area}
+                    servo.save()
+                    print(f"  {b}도 {r}: p_star {np.round(p0, 1)}  J(px/m) {np.round(J, 0).tolist()}  넓이 {area}")
+                run.pick(r)
+            run.place(a.src)
+            print(f"저장: {HS.CAL_FILE}")
+        elif a.cmd == "test":
+            servo = HS.HoverServo.load()
+            if servo is None:
+                raise SystemExit("보정 없음: empty → star 먼저")
+            run.dxy = (0.0, 0.0)
+            run.go_hover(a.square)
+            run.grip(a.open, 0.4)
+            dxy = servo.align(run, a.square, wrist)
+            print(f"맞춘 오프셋 {np.round(np.array(dxy) * 1000, 1)} mm, 사진: {HS.DEBUG_DIR}")
+            time.sleep(1.0)
+    except KeyboardInterrupt:
+        print("\n중단")
+        run.escape()
+    finally:
+        try:
+            run.dxy = (0.0, 0.0)
+            run.go_look()
+        finally:
+            wrist.close()
+            robot.close()
+
+
+if __name__ == "__main__":
+    main()

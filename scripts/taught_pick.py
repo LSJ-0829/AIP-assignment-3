@@ -46,6 +46,11 @@ class Runner:
         self.g = float(q[5])
         self.where: tuple[str, float] | None = None  # (칸, 기록 자세 위 높이 m): 중단 시 들어 올리기용
         self.last_grip = float("nan")  # 마지막으로 집어 2 cm 든 뒤 그리퍼 값(빈손이면 0 근처)
+        # 집기 직전 손목 카메라로 실제 기물 위치에 맞추기(chessbot.hover_servo). servo·wrist를 넣으면 켜짐
+        self.servo = None
+        self.wrist = None
+        self.dxy = (0.0, 0.0)  # 지금 자리에서 기록 자세로부터 수평으로 옮긴 양(월드 m)
+        self.last_offset = (0.0, 0.0)
 
     def pct_to_angle(self, pct: float) -> float:
         ad = self.r.adapter
@@ -99,7 +104,7 @@ class Runner:
 
     def vertical(self, sq: str, dz_from: float, dz_to: float) -> None:
         step = self.a.speed * DT
-        path, worst = self.pl.vertical_path(sq, dz_from, dz_to, step=step, grasp_dz=self.a.grasp_dz)
+        path, worst = self.pl.vertical_path(sq, dz_from, dz_to, step=step, grasp_dz=self.a.grasp_dz, dxy=self.dxy)
         if worst > 0.003:
             print(f"  주의: {sq} 수직 경로 IK 오차 {worst * 1000:.1f} mm")
         self.where = (sq, dz_from)
@@ -108,9 +113,14 @@ class Runner:
 
     def go_hover(self, sq: str) -> None:
         q_h = self.pl.vertical_path(sq, 0.0, self.lift_of(sq), step=self.a.speed * DT,
-                                    grasp_dz=self.a.grasp_dz)[0][-1]
+                                    grasp_dz=self.a.grasp_dz, dxy=self.dxy)[0][-1]
         self.joint_move(q_h)
         self.where = (sq, self.lift_of(sq))
+
+    def set_offset(self, sq: str, dxy) -> None:
+        """sq 위(들기 높이)에 있을 때 기록 자세에서 수평으로 dxy(월드 m)만큼 옮긴 곳으로 손을 옮김."""
+        self.dxy = (float(dxy[0]), float(dxy[1]))
+        self.go_hover(sq)
 
     def go_look(self, open_grip: bool = True) -> None:
         """대기·사진 자세로. open_grip: 저장된 집게 벌림(config/look_pose.json grip_pct)으로 벌려 손목 카메라 시야 확보
@@ -144,9 +154,18 @@ class Runner:
         self.vertical(sq, self.a.check_dz, self.lift_of(sq))
 
     def pick(self, src: str) -> float:
-        """src 자리의 기물을 집어 들어 올림. 반환: 2 cm 든 뒤 그리퍼 값."""
+        """src 자리의 기물을 집어 들어 올림. 반환: 2 cm 든 뒤 그리퍼 값.
+        servo·wrist가 있으면 내려가기 전에 손목 카메라로 실제 기물 위치에 손을 맞춤(chessbot.hover_servo)."""
+        self.dxy = (0.0, 0.0)
         self.go_hover(src)
         self.grip(self.a.open, 0.6)
+        if self.servo is not None and self.wrist is not None:
+            try:
+                self.servo.align(self, src, self.wrist)
+            except Exception as exc:  # 맞춤이 실패해도 기록 자세로 집기는 계속
+                print(f"  [손목 맞춤] 오류: {exc} → 기록 자세로")
+                self.set_offset(src, (0.0, 0.0))
+        self.last_offset = self.dxy
         self.vertical(src, self.lift_of(src), 0.0)
         self.grip(self.a.close, 1.2)
         time.sleep(0.6)  # 집게가 다 조일 때까지(바로 들면 빠짐, 2026-12-03 e5 실패)
@@ -160,6 +179,7 @@ class Runner:
         self.last_grip = self.grip_reading()
         print(f"  2 cm 든 뒤 그리퍼 값 {self.last_grip:.1f}")
         self.vertical(src, 0.02, self.lift_of(src))
+        self.dxy = (0.0, 0.0)  # 놓을 때는 기록 자세 그대로
         return self.last_grip
 
     def place(self, dst: str) -> None:

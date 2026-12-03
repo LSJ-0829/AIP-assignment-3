@@ -1,0 +1,173 @@
+"""집기 직전 손목 카메라로 실제 기물 위치에 손을 맞추기(가르친 자세 Runner용, 2026-12-04).
+
+가르친 집기 자세는 '칸 가운데에 놓인 기물'을 쥐는 자세라, 기물이 칸 안에서 몇 mm 벗어나 있으면 못 집습니다.
+그래서 집기 직전, 그 자리 위(기록 자세 + 들기 높이, 집게 벌린 채)에서 손목 사진을 찍어
+  1) 같은 자세에서 미리 찍어 둔 '빈 자리 사진'과 비교해 기물 화소를 찾고(국소 무늬 상관: 그림자·조명 변화에 강함,
+     밝은 칸 위 흰 기물도 무늬를 가려서 잡힘),
+  2) 기물 중심(평균 이동으로 이웃 기물과 붙어도 가운데를 따라감)이 '가운데 놓인 기물이 보이는 곳'(p_star)에 오도록
+     손을 수평으로 옮깁니다: 손 이동 d(도구 수평축 m) → 사진 이동 J d. d = J^-1 (p_star - p). 1~3번 되풀이.
+p_star·J는 손목 카메라가 손에 고정이라 기울기(pitch)가 같으면 어느 자리에서나 거의 같아서, 기울기 10도 묶음마다 한 번
+잽니다(scripts/hover_servo_cal.py star: 로봇이 폰을 직접 놓으면 그 자리가 곧 가운데).
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import time
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+from chessbot.real_io import REAL_DIR
+
+CAL_FILE = REAL_DIR / "hover_servo.json"
+EMPTY_DIR = REAL_DIR / "hover_empty"
+DEBUG_DIR = REAL_DIR / "hover_servo_last"
+WIN = 11  # 국소 상관 창(px)
+NCC_T = 0.4  # 이보다 안 닮으면 바뀐 화소(무늬 있는 곳)
+FLAT_VAR = 20.0  # 두 사진 모두 이보다 밋밋하면 상관 대신 밝기·색 차이로
+DL_T, DAB_T = 25.0, 12.0
+PIECE_R_M = 0.010  # 평균 이동 반경(기물 받침 반지름 정도)
+MAX_OFFSET = 0.012  # 가르친 자세에서 최대 이만큼(m)까지만 옮김(반 칸): 넘으면 잘못 찾은 것
+TOL_PX = 4.0
+ITERS = 3
+
+
+def pitch_bin(rot: np.ndarray) -> str:
+    pitch = math.degrees(math.asin(float(np.clip(-rot[2, 2], -1, 1))))
+    return str(int(round(pitch / 10.0) * 10))
+
+
+def tool_axes(rot: np.ndarray) -> np.ndarray:
+    """도구 x·y축을 수평면에 내려 정규화한 2x2(열 = 월드 xy 방향). 손목 카메라 사진 축은 이 축과 같이 돔."""
+    A = rot[:2, :2].copy()
+    for k in range(2):
+        n = np.linalg.norm(A[:, k])
+        A[:, k] = A[:, k] / n if n > 1e-6 else A[:, k]
+    return A
+
+
+def changed_mask(cur: np.ndarray, empty: np.ndarray) -> np.ndarray:
+    lab = cv2.cvtColor(cv2.GaussianBlur(cur, (3, 3), 0), cv2.COLOR_RGB2LAB).astype(np.float32)
+    lab0 = cv2.cvtColor(cv2.GaussianBlur(empty, (3, 3), 0), cv2.COLOR_RGB2LAB).astype(np.float32)
+    a, b = lab[..., 0], lab0[..., 0]
+    k = (WIN, WIN)
+    ma, mb = cv2.boxFilter(a, -1, k), cv2.boxFilter(b, -1, k)
+    va = cv2.boxFilter(a * a, -1, k) - ma * ma
+    vb = cv2.boxFilter(b * b, -1, k) - mb * mb
+    cov = cv2.boxFilter(a * b, -1, k) - ma * mb
+    ncc = cov / np.sqrt(np.maximum(va, 1e-3) * np.maximum(vb, 1e-3))
+    flat = (va < FLAT_VAR) & (vb < FLAT_VAR)
+    dL = a - b
+    dL = dL - cv2.GaussianBlur(dL, (0, 0), 25)  # 넓게 바뀐 밝기(조명)는 뺌
+    dab = np.linalg.norm(lab[..., 1:] - lab0[..., 1:], axis=2)
+    # 무늬 있는 곳 = 상관(그림자는 무늬를 남겨 빠짐), 밋밋한 곳(어두운 칸 등) = 밝기 차이, 색이 바뀐 곳 = 주황 기물
+    m = ((ncc < NCC_T) & ~flat) | ((np.abs(dL) > DL_T) & flat) | (dab > DAB_T)
+    m = cv2.morphologyEx(m.astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+    return cv2.morphologyEx(m, cv2.MORPH_CLOSE, np.ones((7, 7), np.uint8))
+
+
+def mean_shift(mask: np.ndarray, start: np.ndarray, r_px: float, iters: int = 15) -> tuple[np.ndarray, float]:
+    """start에서 시작해 반경 r_px 안 바뀐 화소의 평균으로 옮겨 가기. (중심, 원 안 채움 비율)"""
+    ys, xs = np.nonzero(mask)
+    if len(xs) == 0:
+        return start, 0.0
+    pts = np.stack([xs, ys], 1).astype(np.float64)
+    c = np.asarray(start, float).copy()
+    fill = 0.0
+    for _ in range(iters):
+        inside = np.sum((pts - c) ** 2, 1) < r_px * r_px
+        n = int(inside.sum())
+        fill = n / (math.pi * r_px * r_px)
+        if n < 20:
+            break
+        c_new = pts[inside].mean(0)
+        if np.linalg.norm(c_new - c) < 0.3:
+            c = c_new
+            break
+        c = c_new
+    return c, fill
+
+
+class HoverServo:
+    def __init__(self, cal: dict):
+        self.cal = cal  # {"bins": {"90": {"p_star": [u, v], "J": [[..], [..]]}}, "open_pct": .., "lift": ..}
+
+    @classmethod
+    def load(cls) -> "HoverServo | None":
+        if not CAL_FILE.exists():
+            return None
+        return cls(json.loads(CAL_FILE.read_text(encoding="utf-8")))
+
+    def save(self) -> None:
+        CAL_FILE.write_text(json.dumps(self.cal, indent=1), encoding="utf-8")
+
+    def for_rot(self, rot: np.ndarray) -> dict | None:
+        bins = self.cal.get("bins", {})
+        if not bins:
+            return None
+        b = pitch_bin(rot)
+        if b in bins:
+            return bins[b]
+        k = min(bins, key=lambda x: abs(int(x) - int(b)))
+        return bins[k] if abs(int(k) - int(b)) <= 10 else None
+
+    @staticmethod
+    def empty_image(name: str) -> np.ndarray | None:
+        p = EMPTY_DIR / f"{name}.png"
+        if not p.exists():
+            return None
+        return cv2.cvtColor(cv2.imread(str(p)), cv2.COLOR_BGR2RGB)
+
+    def locate(self, rgb: np.ndarray, empty: np.ndarray, c: dict, start=None) -> tuple[np.ndarray | None, float]:
+        p_star = np.array(c["p_star"], float)
+        r_px = float(np.linalg.norm(np.array(c["J"], float), axis=0).mean()) * PIECE_R_M
+        m = changed_mask(rgb, empty)
+        p, fill = mean_shift(m, p_star if start is None else start, r_px)
+        if fill < 0.15:
+            return None, fill
+        return p, fill
+
+    def align(self, run, name: str, wrist, log=print) -> tuple[float, float]:
+        """run(taught_pick.Runner)이 name 위(go_hover, 집게 벌림)에 있을 때 호출. 손을 옮기고 최종 dxy(월드 m)를 반환.
+        못 찾거나 너무 멀면 (0, 0)(가르친 자세 그대로)."""
+        empty = self.empty_image(name)
+        _, rot = run.pl.tip(name)
+        c = self.for_rot(rot)
+        if empty is None or c is None:
+            log(f"  [손목 맞춤] {name}: 보정 없음(빈 자리 사진 {'있음' if empty is not None else '없음'}) → 기록 자세로")
+            return 0.0, 0.0
+        A = tool_axes(rot)
+        J = np.array(c["J"], float)
+        p_star = np.array(c["p_star"], float)
+        dxy = np.zeros(2)
+        prev = None
+        DEBUG_DIR.mkdir(parents=True, exist_ok=True)
+        for it in range(ITERS):
+            time.sleep(0.4)
+            rgb = wrist.grab()
+            p, fill = self.locate(rgb, empty, c, start=prev)
+            vis = cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
+            cv2.drawMarker(vis, tuple(int(v) for v in p_star), (0, 255, 0), cv2.MARKER_CROSS, 20, 2)
+            if p is not None:
+                cv2.circle(vis, tuple(int(v) for v in p), 6, (0, 0, 255), 2)
+            cv2.imwrite(str(DEBUG_DIR / f"{name}_{it}.png"), vis)
+            if p is None:
+                log(f"  [손목 맞춤] {name}: 기물을 못 찾음(채움 {fill:.2f}) → 지금까지 {dxy * 1000} mm")
+                break
+            e = p_star - p
+            if np.linalg.norm(e) < TOL_PX:
+                break
+            d_tool = np.linalg.solve(J, e)
+            new = dxy + A @ d_tool
+            if np.linalg.norm(new) > MAX_OFFSET:
+                log(f"  [손목 맞춤] {name}: {np.linalg.norm(new) * 1000:.0f} mm 옮겨야 함(한도 {MAX_OFFSET * 1000:.0f}) "
+                    "→ 잘못 찾았을 수 있어 기록 자세로")
+                return 0.0, 0.0
+            dxy = new
+            run.set_offset(name, tuple(dxy))
+            prev = p + J @ d_tool  # 옮긴 뒤 기물이 보일 곳에서 다시 찾기 시작
+        log(f"  [손목 맞춤] {name}: 옮김 ({dxy[0] * 1000:+.1f}, {dxy[1] * 1000:+.1f}) mm")
+        return float(dxy[0]), float(dxy[1])

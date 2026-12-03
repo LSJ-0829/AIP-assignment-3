@@ -46,6 +46,7 @@ from chessbot.env import LOOK_DEG  # noqa: E402
 from chessbot.real_io import RealConfig, RealRobot, RemoteCamera, real_look_deg, real_look_grip_pct  # noqa: E402
 from chessbot.taught import HAND, N_SLOTS, SPOTS, TaughtPlanner, is_square, load_taught  # noqa: E402
 from chessbot.wrist_check import REF_SQUARES, WristGripChecker, ref_path  # noqa: E402
+from chessbot.hover_servo import HoverServo  # noqa: E402
 from taught_pick import Runner  # noqa: E402
 
 NAMES = {"1": "sort", "2": "clear", "3": "setup"}
@@ -152,6 +153,8 @@ def main() -> None:
         print(f"손목 카메라 없음({cfg.wrist_url}: {exc}): 손목 확인 없이 진행")
     robot = RealRobot(cfg)
     run = Runner(robot, TaughtPlanner(data, robot.adapter, cfg.joint_offsets_deg), a)
+    if wrist is not None:
+        run.servo, run.wrist = HoverServo.load(), wrist  # 집기 직전 손목으로 실제 기물 위치에 맞춤
     try:
         robot.move_slowly(np.array([*np.radians(real_look_deg()), run.g]), deg_per_s=12)
         run.q = robot.read_q()[:5]
@@ -160,6 +163,7 @@ def main() -> None:
         print(__doc__.split("입력:")[1].split("각 태스크")[0])
         if wrist is not None:
             print("손목 확인:", "켬" if WristGripChecker().ready else "꺼짐(빈손 기준 사진 없음: 'w')")
+            print("집기 전 손목 맞춤:", "켬" if run.servo else "꺼짐(scripts/hover_servo_cal.py empty → star)")
         if T.KINDS_FILE.exists():
             k = json.loads(T.KINDS_FILE.read_text(encoding="utf-8"))
             print("종류 보정됨:", {c: sorted(v) for c, v in k.items()}, "(태스크 3은 보정된 종류만 구분합니다)")

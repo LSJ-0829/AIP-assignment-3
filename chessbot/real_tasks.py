@@ -326,7 +326,8 @@ class RealTasks:
             at_dst, at_src = self.see(v, dst), self.see(v, src)
             ok = at_dst.present and not at_src.present
             self.log.add(step=label, src=src, dst=dst, attempt=attempt, ok=ok, dst_seen=at_dst.present,
-                         src_left=at_src.present, grip=round(self.run.last_grip, 1))
+                         src_left=at_src.present, grip=round(self.run.last_grip, 1),
+                         offset_mm=[round(v * 1000, 1) for v in getattr(self.run, "last_offset", (0.0, 0.0))])
             if ok:
                 return True
             if at_dst.present:  # 놓긴 했는데 원래 자리도 뭔가 보임(가림 등): 성공으로 보고 넘어감
