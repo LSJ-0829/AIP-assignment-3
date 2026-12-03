@@ -55,7 +55,9 @@ def piece_centroid(rgb: np.ndarray, empty: np.ndarray, near=None) -> tuple[np.nd
     best, area = None, 0
     for k in range(1, n):
         a_, (cx, cy) = int(stats[k, cv2.CC_STAT_AREA]), cents[k]
-        if not (300 <= a_ <= 30000 and 0.12 * w < cx < 0.88 * w and 0.08 * h < cy < 0.85 * h):
+        # 가운데 놓인 폰은 지금까지 x 272~316, y 176~267(640x480)에 보임: 가장자리·집게 앞 덩어리는 반사 등
+        # (2026-12-04 d5 (242, 341), f5 (563, 352)로 잘못 잼)
+        if not (300 <= a_ <= 30000 and 0.25 * w < cx < 0.75 * w and 0.2 * h < cy < 0.65 * h):
             continue
         if near is not None:
             d = float(np.hypot(cx - near[0], cy - near[1]))
