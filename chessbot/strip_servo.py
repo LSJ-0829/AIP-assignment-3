@@ -31,7 +31,8 @@ MAX_OFFSET = 0.020  # m: 계산한 칸 위치에서 이보다 많이 옮겨야 �
 def analyze(rgb: np.ndarray) -> dict:
     """{'blue': 마스크, 'cells': [(중심, 넓이)], 'pieces': [(중심, 넓이)], 'hull': 띠 영역 마스크}"""
     hsv = cv2.cvtColor(cv2.GaussianBlur(rgb, (5, 5), 0), cv2.COLOR_RGB2HSV)
-    blue = cv2.inRange(hsv, (90, 50, 60), (130, 255, 255))
+    # 연한 칠(하늘색 줄무늬, 채도 34~38)도 칸으로: 채도 25 이상(2026-12-04 주황 띠에서 말로 잘못 잡힘)
+    blue = cv2.inRange(hsv, (90, 25, 60), (130, 255, 255))
     blue = cv2.morphologyEx(blue, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
     out = {"blue": blue, "cells": [], "pieces": [], "hull": np.zeros_like(blue)}
     n, lab, st, cen = cv2.connectedComponentsWithStats(blue, 8)
@@ -42,8 +43,11 @@ def analyze(rgb: np.ndarray) -> dict:
     pts = np.column_stack(np.nonzero(np.isin(lab, big)))[:, ::-1].astype(np.int32)
     hull = cv2.convexHull(pts)
     cv2.fillConvexPoly(out["hull"], hull, 255)
-    # 말: 띠 안에서 파랗지 않고 어둡지 않은 곳(가는 칸 선은 열림으로 뺌)
-    notblue = (out["hull"] > 0) & (blue == 0) & (hsv[..., 2] > 70)
+    # 말: 띠 안에서 흰 말(거의 무채색: 채도 < 25, 밝음) 또는 주황 말(색상 주황, 채도 > 60). 가는 흰 칸 선은 열림으로 뺌
+    H, Sat, Val = hsv[..., 0].astype(int), hsv[..., 1].astype(int), hsv[..., 2].astype(int)
+    white = (Sat < 25) & (Val > 90)
+    orange = ((H < 25) | (H > 160)) & (Sat > 60) & (Val > 60)
+    notblue = (out["hull"] > 0) & (blue == 0) & (white | orange)
     m = cv2.morphologyEx(notblue.astype(np.uint8), cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (9, 9)))
     n2, lab2, st2, cen2 = cv2.connectedComponentsWithStats(m, 8)
     out["pieces"] = [(cen2[k].astype(float), int(st2[k, cv2.CC_STAT_AREA])) for k in range(1, n2)
@@ -88,6 +92,7 @@ def look(run, base: str, wrist, c: dict, tag: str) -> tuple[np.ndarray, dict]:
     cv2.drawMarker(vis, tuple(int(v) for v in p_star), (0, 255, 0), cv2.MARKER_CROSS, 22, 2)
     DEBUG_DIR.mkdir(parents=True, exist_ok=True)
     cv2.imwrite(str(DEBUG_DIR / f"strip_{tag}.png"), vis)
+    cv2.imwrite(str(DEBUG_DIR / f"strip_{tag}_raw.png"), cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR))
     return rgb, res
 
 

@@ -5,6 +5,7 @@
     python scripts/strip_goto.py sw0 --dz 0.0     # 집는 높이까지(말 없는 칸에서만)
     python scripts/strip_goto.py sw0 --forward 5  # sw0 계산 위치를 앞(8랭크·삼각대 쪽)으로 5 mm 더 보정해 저장하고 가 봄
     python scripts/strip_goto.py sw0 --right -2   # 오른쪽(h파일 쪽) / 음수 = a파일 쪽. 보정은 config/strip_slot_adjust.json에 누적
+    python scripts/strip_goto.py sb3 sb8 --star --src d4  # 목표 위치 재기: d4 폰을 로봇이 계산한 칸에 놓고 들어 올려 봄
     python scripts/strip_goto.py sw3 --align place   # 3단계: 손목으로 파란 칸 가운데에 맞춘 뒤 내려가 봄(빈 칸)
     python scripts/strip_goto.py sw3 --align pick    #        말 가운데에 맞춘 뒤 내려가 봄(말 있는 칸, 쥐지 않음)
 맞춤 사진: outputs/real/hover_servo_last/strip_<place|pick>_<칸>_<n>.png (초록 + = 목표, 파란 점 = 칸, 빨간 원 = 말)
@@ -44,6 +45,44 @@ def slot_target(name: str, res: dict, data: dict) -> tuple[str, tuple[float, flo
     return base, (float(d[0]), float(d[1])), target
 
 
+def star_slots(run, wrist, servo, res, data, slots, src) -> None:
+    """src 폰을 집어 계산한 칸마다 놓고(=그 칸 자세의 가운데) 들어 올려 손목으로 폰 위치(p_star)를 재 출발점 자세 이름으로 저장."""
+    from chessbot import strip_servo as SS
+    J = servo.cal.get("J_default") or (servo.cal.get("bins", {}).get("90") or {}).get("J")
+    run.dxy = (0.0, 0.0)
+    if run.pick(src) < 1.05:
+        raise SystemExit(f"{src}에서 폰을 못 집음")
+    cur = src
+    for name in slots:
+        base, dxy, _ = slot_target(name, res, data)
+        run.dxy = dxy
+        run.place(base)  # 계산한 칸에 놓고 들기 높이로
+        run.grip(run.a.open, 0.4)
+        time.sleep(0.5)
+        frames = [wrist.grab() for _ in range(3)]
+        rgb = np.median(np.stack(frames), axis=0).astype(np.uint8)
+        ana = SS.analyze(rgb)
+        h, w = rgb.shape[:2]
+        cand = [(c, ar) for c, ar in ana["pieces"] if 0.2 * w < c[0] < 0.8 * w and 0.15 * h < c[1] < 0.7 * h]
+        import cv2
+        cv2.imwrite(str(SS.DEBUG_DIR / f"strip_star_{name}.png"), cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR))
+        if not cand:
+            print(f"  {name}: 폰을 못 찾음 → 저장 안 함")
+        else:
+            c, ar = max(cand, key=lambda t: t[1])
+            servo.cal.setdefault("squares", {})[base] = {"p_star": c.tolist(), "J": J, "area": ar, "via": f"strip {name}"}
+            servo.save()
+            print(f"  {name}(출발점 {base}): p_star {np.round(c, 1)} 넓이 {ar}")
+        run.preset[base] = dxy  # 놓은 그 자리(계산 위치)에서 다시 집기
+        g = run.pick(base)
+        cur = name
+        if g < 1.05:
+            raise SystemExit(f"{name}에서 다시 집기 실패(그리퍼 {g:.1f}): 폰은 {name}에 있음")
+    run.dxy = (0.0, 0.0)
+    run.place(src)
+    print(f"폰을 {src}에 돌려놓음. 저장: {servo.cal and 'outputs/real/hover_servo.json'}")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("slots", nargs="+")
@@ -52,6 +91,9 @@ def main() -> None:
     ap.add_argument("--right", type=float, default=0.0, help="mm, 오른쪽(h파일 쪽) 보정을 더함")
     ap.add_argument("--align", choices=("place", "pick"), default=None, help="손목으로 칸(place)·말(pick) 가운데에 맞춤")
     ap.add_argument("--view", action="store_true", help="칸 위에서 손목 사진만 찍고 칸·말 분석 그림 저장(맞추거나 내려가지 않음)")
+    ap.add_argument("--star", action="store_true",
+                    help="--src 폰을 계산한 칸에 놓고 들어 올려 '가운데 말이 보이는 곳'(p_star)을 그 출발점 자세 값으로 저장")
+    ap.add_argument("--src", default="d4")
     a = ap.parse_args()
     if a.forward or a.right:
         adj = S.load_adjust()
@@ -63,10 +105,10 @@ def main() -> None:
     cfg = RealConfig.load()
     data = load_taught()
     tri = RemoteCamera(cfg.tripod_url)
-    wrist = RemoteCamera(cfg.wrist_url) if (a.align or a.view) else None
+    wrist = RemoteCamera(cfg.wrist_url) if (a.align or a.view or a.star) else None
     robot = RealRobot(cfg)
     servo = None
-    if a.align or a.view:
+    if a.align or a.view or a.star:
         from chessbot.hover_servo import HoverServo
         servo = HoverServo.load()
     run = Runner(robot, TaughtPlanner(data, robot.adapter, cfg.joint_offsets_deg),
@@ -82,6 +124,11 @@ def main() -> None:
         res = S.compute_slots(v.rgb, v.bv, t.M, taught_px, spot_bias=T.SPOT_BIAS)
         if "w" not in res:
             raise SystemExit("파란 띠 두 개를 찾지 못함(사진: " + str(t.out_dir) + ")")
+        if a.star:
+            star_slots(run, wrist, servo, res, data, a.slots, a.src)
+            run.dxy = (0.0, 0.0)
+            run.go_look()
+            return
         for name in a.slots:
             base, dxy, target = slot_target(name, res, data)
             run.dxy = dxy
