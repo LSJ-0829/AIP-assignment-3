@@ -168,6 +168,8 @@ def main() -> None:
     ap.add_argument("--check-dz", type=float, default=0.01)
     ap.add_argument("--grasp-dz", type=float, default=0.0)
     ap.add_argument("--wait", type=float, default=120.0, help="태스크 1: 말이 놓이길 기다리는 시간(초)")
+    ap.add_argument("--kind-height", action="store_true",
+                    help="태스크 3 종류 판별을 키·굵기 보정값으로(기본 = 사진을 Claude에 물음, ant auth login 필요)")
     ap.add_argument("--look-offset", action="store_true",
                     help="방법 A: 대기 자세 손목 사진으로 받침이 칸 가운데서 벗어난 만큼 옮겨 집음(칸 위 손목 맞춤 대신)")
     a = ap.parse_args()
@@ -207,7 +209,8 @@ def main() -> None:
             print("집기 전 손목 맞춤:", "켬" if run.servo else "꺼짐(scripts/hover_servo_cal.py empty → star)")
         if T.KINDS_FILE.exists():
             k = json.loads(T.KINDS_FILE.read_text(encoding="utf-8"))
-            print("종류 보정됨:", {c: sorted(v) for c, v in k.items()}, "(태스크 3은 보정된 종류만 구분합니다)")
+            print("종류 보정됨:", {c: sorted(v) for c, v in k.items()}, "(--kind-height일 때만 씀)")
+        print("태스크 3 종류 판별:", "키·굵기 보정값" if a.kind_height else "사진을 Claude에 물음(VLM)")
         while True:
             try:
                 line = input("\n태스크 번호(1/2/3, l, c, s, e, q) > ").strip().split()
@@ -269,7 +272,8 @@ def main() -> None:
                     tasks.state = T.load_state()
                     print_summary(tasks.task_clear(wait_enter=False))
                 elif name == "setup":
-                    if not T.KINDS_FILE.exists():
+                    tasks.kind_mode = "height" if a.kind_height else "vlm"
+                    if a.kind_height and not T.KINDS_FILE.exists():
                         print("  종류 보정값이 없습니다: 말을 인계 자리에 세우고 'c R' 처럼 입력")
                         continue
                     print_summary(tasks.task_setup())

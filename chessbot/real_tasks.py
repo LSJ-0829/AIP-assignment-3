@@ -493,8 +493,40 @@ class RealTasks:
             return None, cands
         return cands[0][1], cands
 
+    kind_mode = "vlm"  # "vlm" = 사진을 Claude에 보여 주고 종류를 물음(chessbot.vlm_kind), "height" = 키·굵기 보정값과 비교
+
+    def classify_vlm(self, color: str, remaining: dict[str, int], slot: str) -> tuple[V.SpotSeen, str | None]:
+        """인계 자리 말을 삼각대로 찍어 잘라 Claude에 종류를 물음. 남은 개수가 0인 종류가 나오면 남은 종류를 알려 주고
+        한 번 더 물음(2026-12-04: 키·굵기로는 흰 말 높이가 배경 때문에 잘 안 재지고 나이트·비숍 구분이 어려움)."""
+        from chessbot import vlm_kind as VK
+        v = self.snap(f"vlm_{slot}")
+        s = self.see(v, HAND)
+        crop = VK.crop_around(v.rgb, v.pose, self.spot_base(HAND) + SPOT_BIAS)
+        cv2.imwrite(str(self.out_dir / f"{self.n_snap:03d}_vlm_{slot}_crop.png"), cv2.cvtColor(crop, cv2.COLOR_RGB2BGR))
+        left = [k for k in KINDS if remaining.get(k, 0) > 0]
+        label = ["side view from a fixed camera ~60 cm away (upscaled crop, blurry)"]
+        t0 = time.monotonic()
+        try:
+            g = VK.classify([crop], label)
+            if g.kind is not None and g.kind not in left and left:
+                g2 = VK.classify([crop], label, extra=(
+                    "Note: all pieces of type " + ", ".join(k for k in KINDS if k not in left)
+                    + " are already placed, so this piece should be one of: " + ", ".join(left) + "."))
+                self.log.add(step="setup_vlm", slot=slot, first=g.kind, retry=g2.kind)
+                g = g2
+        except Exception as exc:  # 인터넷·인증 오류 등: 이 말은 판별 실패로
+            self.log.add(step="setup_vlm", slot=slot, error=str(exc)[:200])
+            return s, None
+        # 확신 낮음 = 말이 잘 안 보임(2026-12-04 빈 인계 자리에 P low로 답함) → 판별 실패로 보고 원래 자리로
+        kind = g.kind if (g.kind in left and g.confidence != "low") else None
+        self.log.add(step="setup_vlm", slot=slot, kind=g.kind, color=g.color, confidence=g.confidence,
+                     reason=g.reason[:160], secs=round(time.monotonic() - t0, 1), used=kind)
+        if g.color and g.color != color:
+            self.log.add(step="setup", warn=f"{slot}: 기록 색 {color}, VLM이 본 색 {g.color}")
+        return s, kind
+
     def task_setup(self, colors=("w", "b"), max_pieces: int | None = None) -> dict:
-        if not self.kinds:
+        if self.kind_mode == "height" and not self.kinds:
             raise SystemExit(f"종류 보정값이 없습니다({KINDS_FILE}): python scripts/run_task.py calibrate <종류> --color <w|b>")
         v0 = self.snap("start")
         if v0.on_board():
@@ -518,10 +550,13 @@ class RealTasks:
                     continue
                 self.state[c][k] = None
                 save_state(self.state)
-                m, raw = self.measure_hand()
-                kind, cands = self.classify(m.color or c, m.height_mm, m.width_mm, remaining[c])
-                self.log.add(step="setup_measure", slot=slot, color=m.color, h=round(m.height_mm, 1),
-                             w=round(m.width_mm, 1), kind=kind, cands=[(round(d, 2), k_) for d, k_ in cands[:3]])
+                if self.kind_mode == "vlm":
+                    m, kind = self.classify_vlm(c, remaining[c], slot)
+                else:
+                    m, raw = self.measure_hand()
+                    kind, cands = self.classify(m.color or c, m.height_mm, m.width_mm, remaining[c])
+                    self.log.add(step="setup_measure", slot=slot, color=m.color, h=round(m.height_mm, 1),
+                                 w=round(m.width_mm, 1), kind=kind, cands=[(round(d, 2), k_) for d, k_ in cands[:3]])
                 if m.color and m.color != c:
                     self.log.add(step="setup", warn=f"{slot}의 색이 기록({c})과 다르게 보임({m.color}): 기록 색으로 진행")
                 if kind is None:
