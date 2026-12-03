@@ -2,6 +2,7 @@
 
     python scripts/nudge_spot.py f3 --right 1 --up 1      # 오른쪽(h파일 쪽) 1 mm, 위로 1 mm
     python scripts/nudge_spot.py f3 --forward -2          # 앞(8랭크 쪽, 로봇에서 멀어짐) / 음수 = 로봇 쪽
+    python scripts/nudge_spot.py f3 --z -1.5              # 높이만(--up과 같음): 음수 = 아래로
 방향은 판 기준: right = a→h 파일 방향, forward = 1→8 랭크 방향(가르친 칸 손끝 위치에서 계산), up = 위.
 저장 전 config/taught_squares_before_nudge_<시각>.json 백업. 확인: python scripts/taught_pick.py check f3
 """
@@ -31,7 +32,7 @@ def main() -> None:
     ap.add_argument("spot")
     ap.add_argument("--right", type=float, default=0.0, help="mm, a→h 파일 방향")
     ap.add_argument("--forward", type=float, default=0.0, help="mm, 1→8 랭크 방향")
-    ap.add_argument("--up", type=float, default=0.0, help="mm")
+    ap.add_argument("--up", "--z", dest="up", type=float, default=0.0, help="mm, 위(+) / 아래(-), z축")
     a = ap.parse_args()
 
     cfg = RealConfig.load()
