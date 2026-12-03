@@ -1,6 +1,6 @@
 ﻿# 독 감시(Windows PowerShell, 창 열어 두기, Ctrl+C로 끝). 2026-12-03: USB 독이 자주 리셋돼 로봇이 WSL에서 빠지고
 # 손목 카메라 서버가 멈춤(프레임이 안 바뀜) → 3초마다 확인해서
-#   1) 로봇(CH343 1a86:55d3)이 Attached가 아니면 지금 busid로 usbipd attach
+#   1) 로봇 보드(CH343 1a86:55d3, 팔로워·리더)가 Attached가 아니면 지금 busid로 usbipd attach
 #   2) 카메라 서버(삼각대 8765, 손목 8766)가 응답이 없거나 프레임이 0.3초 넘게 묵으면(정상 0.02초, 멈춘 서버 0.5~0.9초) 그 서버만 다시 띄움
 # 처음 한 번은 관리자 PowerShell에서 usbipd bind --busid <로봇 busid> 가 되어 있어야 함(Shared/Attached).
 # 사용: powershell -ExecutionPolicy Bypass -File \\wsl.localhost\Ubuntu\home\<사용자>\AIP-assignment-3\scripts\dock_watch.ps1
@@ -27,13 +27,19 @@ function Restart-Cam($c) {
 
 Write-Host "독 감시 시작(3초마다 로봇 연결·카메라 서버 확인)"
 while ($true) {
-    $line = usbipd list | Select-String "1a86:55d3" | Select-Object -First 1
-    if ($line -and ($line.ToString() -notmatch "Attached")) {
-        $busid = ($line.ToString().Trim() -split "\s+")[0]
-        Write-Host "$(Get-Date -Format HH:mm:ss) 로봇이 WSL에서 빠짐 → usbipd attach --busid $busid"
-        usbipd attach --wsl --busid $busid | Out-Null
-    } elseif (-not $line) {
+    # 로봇 보드(CH343 1a86:55d3)는 팔로워·리더 둘일 수 있음: Attached 아닌 것을 모두 붙임
+    $lines = @(usbipd list | Select-String "1a86:55d3")
+    if ($lines.Count -eq 0) {
         Write-Host "$(Get-Date -Format HH:mm:ss) 로봇 USB가 안 보임(독 연결 확인)"
+    }
+    foreach ($line in $lines) {
+        $t = $line.ToString().Trim()
+        if ($t -notmatch "^\d+-\d+") { continue }  # Persisted 목록 줄은 건너뜀
+        if ($t -notmatch "Attached") {
+            $busid = ($t -split "\s+")[0]
+            Write-Host "$(Get-Date -Format HH:mm:ss) 로봇 보드 $busid 가 WSL에서 빠짐 → usbipd attach"
+            usbipd attach --wsl --busid $busid | Out-Null
+        }
     }
     foreach ($c in $cams) {
         $age = $null
