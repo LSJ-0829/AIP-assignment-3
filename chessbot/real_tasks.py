@@ -152,6 +152,7 @@ class RealTasks:
         self.wrist_empty = None
         if self.wrist_board is not None and WB.EMPTY_FILE.exists():
             self.wrist_empty = cv2.cvtColor(cv2.imread(str(WB.EMPTY_FILE)), cv2.COLOR_BGR2RGB)
+        self.last_dst: str | None = None  # move_checked가 실제로 놓은 자리(before_place로 바뀔 수 있음)
         self.look_locator = None  # chess_tidy --look-offset 이면 넣음
         self.look_offsets: dict[str, dict] = {}
         STOP.unlink(missing_ok=True)
@@ -322,9 +323,10 @@ class RealTasks:
         return res
 
     # ---- 확인하며 옮기기
-    def move_checked(self, src: str, dst: str, label: str) -> bool:
+    def move_checked(self, src: str, dst: str, label: str, before_place=None) -> bool:
         """src → dst. 집은 직후 손목 카메라로 쥐었는지 확인(빈손이면 놓으러 가지 않고 다시 집기),
         놓은 뒤 삼각대 사진으로 dst에 기물이 있는지 확인, 없고 src에 남아 있으면 다시 집기."""
+        self.last_dst = None
         for attempt in range(1 + self.max_retry):
             if src in self.look_offsets:
                 self.run.preset[src] = tuple(self.look_offsets[src]["dxy"])
@@ -339,6 +341,15 @@ class RealTasks:
                         self.log.add(step=label, error="손목: 빈손, 출발 자리에도 말이 안 보임(밀었거나 인식 오류)")
                         return False
                     continue
+            if before_place is not None:  # 놓기 직전에 자리를 바꿀 수 있음(보관 자리가 실제로 차 있으면 다음 자리)
+                nd = before_place(dst)
+                if nd is None:
+                    self.log.add(step=label, error="놓을 자리가 없음(줄이 가득 참) → 원래 자리에 되돌림")
+                    self.run.place(src)
+                    self.last_dst = None
+                    return False
+                dst = nd
+            self.last_dst = dst
             self.run.place(dst)
             v = self.snap(f"{label}_{dst}_try{attempt}")
             at_dst, at_src = self.see(v, dst), self.see(v, src)
@@ -363,6 +374,26 @@ class RealTasks:
         occ, frac = servo.occupied(self.run, spot, self.wrist)
         self.log.add(step="slot_check", spot=spot, occupied=occ, frac=round(frac, 3))
         return occ
+
+    def confirm_slot(self, color: str, dst: str, fill_gaps: bool) -> str | None:
+        """말을 든 채 dst(보관 자리) 위에 와서 손목으로 비었는지 보고, 차 있으면 기록을 고치고 다음 빈 자리로.
+        비었거나 판단 못 하면 그 자리, 줄이 다 차면 None. (놓으러 가는 길에 보므로 따로 확인하러 가지 않음)"""
+        spot = dst
+        while True:
+            servo = getattr(self.run, "servo", None)
+            if servo is None or self.wrist is None:
+                return spot
+            occ, frac = servo.occupied(self.run, spot, self.wrist, open_grip=False)
+            self.log.add(step="slot_check", spot=spot, occupied=occ, frac=round(frac, 3), holding=True)
+            if not occ:
+                return spot
+            k = STORAGE[color].index(spot)
+            self.state[color][k] = "?"
+            save_state(self.state)
+            nk = next_free(self.state, color, fill_gaps=fill_gaps)
+            if nk is None:
+                return None
+            spot = STORAGE[color][nk]
 
     def pick_free_slot(self, color: str, fill_gaps: bool) -> int | None:
         """기록상 다음 빈 자리부터, 손목으로 보고 실제로 차 있으면 기록을 고치고 다음 자리로(2026-12-04: 기록과 실제가 달랐음)."""
@@ -420,12 +451,16 @@ class RealTasks:
             if seen is None:
                 self.log.add(step="sort", error="인계 기물을 기다리다 시간 초과")
                 break
-            k = self.pick_free_slot(seen.color, fill_gaps=False)
+            k = next_free(self.state, seen.color)
             if k is None:
                 self.log.add(step="sort", error=f"{seen.color} 보관 줄이 가득 참")
                 break
-            dst = STORAGE[seen.color][k]
-            ok = self.move_checked(HAND, dst, f"sort{i + 1}")
+            col = seen.color
+            ok = self.move_checked(HAND, STORAGE[col][k], f"sort{i + 1}",
+                                   before_place=lambda d, col=col: self.confirm_slot(col, d, fill_gaps=False))
+            if self.last_dst is not None:
+                k = STORAGE[col].index(self.last_dst)
+            dst = STORAGE[col][k]
             if ok:
                 self.state[seen.color][k] = "?"
                 save_state(self.state)
@@ -471,13 +506,16 @@ class RealTasks:
             for sq, color in todo:
                 if self.stop_requested():
                     break
-                k = self.pick_free_slot(color, fill_gaps=True)
+                k = next_free(self.state, color, fill_gaps=True)
                 if k is None:
                     self.log.add(step="clear", error=f"{color} 보관 줄이 가득 참")
                     full = True
                     break
+                ok = self.move_checked(sq, STORAGE[color][k], f"clear_{sq}",
+                                       before_place=lambda d, col=color: self.confirm_slot(col, d, fill_gaps=True))
+                if self.last_dst is not None:
+                    k = STORAGE[color].index(self.last_dst)
                 dst = STORAGE[color][k]
-                ok = self.move_checked(sq, dst, f"clear_{sq}")
                 if ok:
                     self.state[color][k] = "?"
                     save_state(self.state)

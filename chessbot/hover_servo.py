@@ -195,7 +195,7 @@ class HoverServo:
 
     OCC_FRAC = 0.25  # 말이 놓일 곳 둘레(원) 중 바뀐 화소 비율이 이보다 크면 '차 있음'
 
-    def occupied(self, run, name: str, wrist) -> tuple[bool | None, float]:
+    def occupied(self, run, name: str, wrist, open_grip: bool = True) -> tuple[bool | None, float]:
         """name 자리 위(들기 높이, 집게 벌림)로 가서 손목 사진을 빈 자리 사진과 맞춰 비교: 말이 놓일 곳(p_star) 둘레가
         바뀌었으면 차 있음. (True/False, 비율) 또는 판단 못 하면(빈 자리 사진·보정 없음, 정렬 실패) (None, 0)."""
         empty = self.empty_image(name)
@@ -204,7 +204,8 @@ class HoverServo:
             return None, 0.0
         run.dxy = (0.0, 0.0)
         run.go_hover(name)
-        run.grip(run.a.open, 0.4)
+        if open_grip:  # 말을 들고 확인할 때는 벌리지 않음(집게는 어두워서 비교에서 빠짐)
+            run.grip(run.a.open, 0.4)
         time.sleep(0.4)
         rgb = wrist.grab()
         m = changed_mask(rgb, empty)
