@@ -14,6 +14,7 @@
     l      지금 상태 보기(판 위 말, 인계 자리, 보관 줄 기록)
     c R    종류 보정: 인계 자리에 그 종류 말(K Q R B N P)을 세워 두고 입력(태스크 3 전에 종류마다 1~2번)
     s      보관 줄 기록 보기 / 's empty' = 모두 비었다고 기록(손으로 치운 뒤)
+           's w 3 b 0' = 흰 sw0~2 차 있음·주황 비움 / 's w 0,1,5' = 흰은 그 번호만 차 있음(말하지 않은 색은 그대로)
     w      손목 카메라 '빈손' 기준 사진: 집게를 비우고 입력(d4·e4 위에서 집게를 닫고 찍음, 처음 한 번·조명 바뀌면)
     w e2   손목 확인 시험: e2 말을 집어 손목 점수를 보여 주고 제자리에 놓음(빈손 점수보다 확실히 커야 함)
            손목 기준 사진이 있으면 모든 태스크에서 집은 직후 손목으로 쥐었는지 확인(빈손이면 놓으러 가지 않고 다시 집기).
@@ -56,6 +57,38 @@ def show_storage() -> None:
     st = T.load_state()
     for c, name in (("w", "sw 흰  "), ("b", "sb 주황")):
         print(f"  {name}: " + " ".join("■" if v else "·" for v in st[c]) + f"  ({sum(v is not None for v in st[c])}개)")
+
+
+def parse_storage(words: list[str], st: dict) -> dict | None:
+    """보관 줄 상태 입력 해석. 'w 3 b 0' / 'w3 b0' = 색마다 0번부터 그 개수만큼 차 있음,
+    'w 0,1,5' = 그 번호만 차 있음, 'empty' = 모두 비움. 말하지 않은 색은 st 그대로. 잘못된 입력이면 None."""
+    toks = " ".join(words).lower().replace("sw", "w").replace("sb", "b").split()
+    if toks == ["empty"]:
+        return {"w": [None] * N_SLOTS, "b": [None] * N_SLOTS}
+    out = {c: list(st[c]) for c in ("w", "b")}
+    i = 0
+    while i < len(toks):
+        t = toks[i]
+        if t[0] not in "wb":
+            return None
+        c, val = t[0], t[1:]
+        if not val:
+            if i + 1 >= len(toks):
+                return None
+            i += 1
+            val = toks[i]
+        try:
+            if "," in val:
+                idx = {int(x) for x in val.split(",") if x}
+            else:
+                idx = set(range(int(val)))
+        except ValueError:
+            return None
+        if any(k < 0 or k >= N_SLOTS for k in idx):
+            return None
+        out[c] = ["?" if k in idx else None for k in range(N_SLOTS)]
+        i += 1
+    return out
 
 
 def print_summary(s: dict) -> None:
@@ -178,8 +211,12 @@ def main() -> None:
             if cmd == "q":
                 break
             if cmd == "s":
-                if rest and rest[0] == "empty":
-                    T.save_state({"w": [None] * N_SLOTS, "b": [None] * N_SLOTS})
+                if rest:
+                    new = parse_storage(rest, T.load_state())
+                    if new is None:
+                        print("  예: s empty / s w 3 b 0 / s w 0,1,5")
+                        continue
+                    T.save_state(new)
                 show_storage()
                 continue
             name = NAMES.get(cmd, {"l": "look", "c": "calibrate", "e": "empty", "w": "wrist"}.get(cmd))
@@ -208,15 +245,20 @@ def main() -> None:
                     n = int(rest[0]) if rest else 1
                     print_summary(tasks.task_sort(n, wait_s=a.wait))
                 elif name == "clear":
-                    st = T.load_state()
-                    n_w, n_b = (sum(v is not None for v in st[c]) for c in ("w", "b"))
-                    from_zero = True
-                    if n_w or n_b:
+                    # 보관 줄에 실제로 말이 있는 자리를 사람이 맞춰 줌(로봇은 자기가 놓은 것만 기록하므로)
+                    while True:
                         show_storage()
-                        ans = input(f"  보관 줄 기록에 말이 있습니다(흰 {n_w}, 주황 {n_b}). 실제로 비웠으면 y → 0번부터, "
-                                    "아니면 Enter → 앞의 빈 자리부터 > ").strip().lower()
-                        from_zero = ans == "y"
-                    print_summary(tasks.task_clear(wait_enter=False, from_zero=from_zero))
+                        ans = input("  보관 줄이 이대로면 Enter / 모두 비었으면 y / 직접: w 3 b 0 (흰 0~2번 차 있음) "
+                                    "· w 0,1,5 (그 번호만) > ").strip()
+                        if not ans:
+                            break
+                        new = parse_storage(["empty"] if ans.lower() == "y" else ans.split(), T.load_state())
+                        if new is None:
+                            print("  입력을 못 알아들음. 예: y / w 3 b 0 / w 0,1,5 b 2")
+                            continue
+                        T.save_state(new)
+                    tasks.state = T.load_state()
+                    print_summary(tasks.task_clear(wait_enter=False))
                 elif name == "setup":
                     if not T.KINDS_FILE.exists():
                         print("  종류 보정값이 없습니다: 말을 인계 자리에 세우고 'c R' 처럼 입력")
