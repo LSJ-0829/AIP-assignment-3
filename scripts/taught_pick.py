@@ -162,7 +162,9 @@ class Runner:
         pre = self.preset.pop(src, None)
         self.dxy = (0.0, 0.0) if pre is None else (float(pre[0]), float(pre[1]))
         self.go_hover(src)
-        self.grip(self.a.open, 0.6)
+        # 보관·인계 자리(판 밖)는 더 벌려 내려감: 팔을 많이 뻗는 곳이라 내려가며 2~3 mm 흘러 한쪽 날이 말 머리를 침(2026-12-04 sb2)
+        open_pct = self.a.open if is_square(src) else getattr(self.a, "open_offboard", self.a.open)
+        self.grip(open_pct, 0.6)
         if pre is None and self.servo is not None and self.wrist is not None:
             try:
                 self.servo.align(self, src, self.wrist)
@@ -264,6 +266,7 @@ def main() -> None:
     ap.add_argument("squares", nargs="*")
     ap.add_argument("--lift", type=float, default=0.08)
     ap.add_argument("--open", type=float, default=20.0)
+    ap.add_argument("--open-offboard", type=float, default=35.0, help="보관·인계 자리에서 집을 때 벌림")
     ap.add_argument("--release", type=float, default=None,
                     help="놓을 때 집게 벌림(기본 = --open: 판 위·보관 자리 모두 조금만 벌림, 2026-12-03 사용자 지정)")
     ap.add_argument("--close", type=float, default=0.0)

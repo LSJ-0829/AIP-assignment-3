@@ -177,8 +177,8 @@ def main() -> None:
         from chessbot.hover_servo import HoverServo
         servo = HoverServo.load()
     run = Runner(robot, TaughtPlanner(data, robot.adapter, cfg.joint_offsets_deg),
-                 SimpleNamespace(lift=0.08, open=20.0, release=None, close=0.0, speed=0.025, joint_speed=20.0,
-                                 check_dz=0.01, grasp_dz=0.0))
+                 SimpleNamespace(lift=0.08, open=20.0, open_offboard=35.0, release=None, close=0.0, speed=0.025,
+                                 joint_speed=20.0, check_dz=0.01, grasp_dz=0.0))
     t = T.RealTasks(run, tri, data, "strip_goto")
     try:
         robot.move_slowly(np.array([*np.radians(real_look_deg()), run.g]), deg_per_s=12)

@@ -163,6 +163,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--lift", type=float, default=0.08)
     ap.add_argument("--open", type=float, default=20.0)
+    ap.add_argument("--open-offboard", type=float, default=35.0, help="보관·인계 자리에서 집을 때 벌림(판 칸은 --open)")
     ap.add_argument("--release", type=float, default=None, help="놓을 때 집게 벌림(기본 = --open, 판 위와 같게)")
     ap.add_argument("--close", type=float, default=0.0)
     ap.add_argument("--speed", type=float, default=0.025)
