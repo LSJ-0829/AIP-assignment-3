@@ -133,6 +133,27 @@ class HoverServo:
             return None
         return bins.get(pitch_bin(rot))  # 다른 기울기 값은 빌려 쓰지 않음(p_star가 수십 px 다름)
 
+    def for_spot(self, name: str, rot: np.ndarray) -> tuple[dict | None, str]:
+        """칸별 보정(squares)이 있으면: 잰 칸은 그 값, 판의 다른 칸은 잰 칸들의 거리 가중 평균(가까운 칸일수록 큼).
+        2026-12-04: 기울기 묶음(10도)으로는 칸마다 79~89도로 다른 기울기를 못 따라감(c1에서 엉뚱한 말을 따라감)."""
+        sqs = self.cal.get("squares", {})
+        if name in sqs:
+            return sqs[name], "잰 칸"
+        if sqs and len(name) == 2 and name[0] in "abcdefgh" and name[1] in "12345678":
+            f, r = "abcdefgh".index(name[0]), int(name[1])
+            w, ps, Js = [], [], []
+            for k, c in sqs.items():
+                d = math.hypot(f - "abcdefgh".index(k[0]), r - int(k[1]))
+                w.append(1.0 / d ** 2)
+                ps.append(c["p_star"])
+                Js.append(c["J"])
+            w = np.array(w) / sum(w)
+            near = sorted(sqs, key=lambda k: math.hypot(f - "abcdefgh".index(k[0]), r - int(k[1])))[:2]
+            return {"p_star": (w @ np.array(ps)).tolist(),
+                    "J": np.tensordot(w, np.array(Js), axes=1).tolist()}, "보간(" + "·".join(near) + " 근처)"
+        c = self.for_rot(rot)
+        return c, "기울기 묶음"
+
     @staticmethod
     def empty_image(name: str) -> np.ndarray | None:
         p = EMPTY_DIR / f"{name}.png"
@@ -156,7 +177,7 @@ class HoverServo:
         못 찾거나 너무 멀면 (0, 0)(가르친 자세 그대로)."""
         empty = self.empty_image(name)
         _, rot = run.pl.tip(name)
-        c = self.for_rot(rot)
+        c, how = self.for_spot(name, rot)
         if empty is None or c is None:
             log(f"  [손목 맞춤] {name}: 보정 없음(빈 자리 사진 {'있음' if empty is not None else '없음'}) → 기록 자세로")
             return 0.0, 0.0
@@ -192,5 +213,5 @@ class HoverServo:
             dxy = new
             run.set_offset(name, tuple(dxy))
             prev = p + J @ d_tool  # 옮긴 뒤 기물이 보일 곳에서 다시 찾기 시작
-        log(f"  [손목 맞춤] {name}: 옮김 ({dxy[0] * 1000:+.1f}, {dxy[1] * 1000:+.1f}) mm")
+        log(f"  [손목 맞춤] {name}: 옮김 ({dxy[0] * 1000:+.1f}, {dxy[1] * 1000:+.1f}) mm ({how})")
         return float(dxy[0]), float(dxy[1])

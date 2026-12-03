@@ -6,6 +6,9 @@
     python scripts/hover_servo_cal.py empty --only d4 e2   #    몇 자리만 다시
     python scripts/hover_servo_cal.py star --src d4        # 2) 판에 폰 하나만 d4 가운데: 로봇이 그 폰을 기울기 묶음마다
                                                            #    대표 칸에 놓아 보며 p_star(가운데 기물이 보이는 곳)·J(손 1 cm당 사진 이동) 측정
+    python scripts/hover_servo_cal.py star --src d4 --squares c3 f3 b5 d5 f5 c7 e7 g8
+                                                           #    칸별로 재기(잰 칸 = 그 값, 나머지 판 칸 = 거리 가중 보간).
+                                                           #    끊기면 같은 명령에 --skip-done(이미 잰 칸 건너뜀)
     python scripts/hover_servo_cal.py test d4              # 3) d4 위에서 맞춤만 해 보기(내려가지 않음)
 결과: outputs/real/hover_empty/<자리>.png, outputs/real/hover_servo.json, 확인 사진 outputs/real/hover_servo_last/
 집게 벌림·들기 높이는 chess_tidy와 같아야 합니다(--open 20, --lift 0.08 기본값).
@@ -74,6 +77,34 @@ def j_ok(J: np.ndarray) -> str | None:
     return None
 
 
+def measure_here(run, wrist, pl, r: str):
+    """로봇이 방금 r에 폰을 놓고 들어 올린 상태에서: 가운데 폰이 보이는 곳 p0와 손 1 cm당 사진 이동 J.
+    실패하면 이유(문자열)."""
+    empty = HS.HoverServo.empty_image(r)
+    A = HS.tool_axes(pl.tip(r)[1])
+    time.sleep(0.6)
+    p0, area = piece_centroid(grab_median(wrist), empty)
+    if p0 is None:
+        return "폰을 못 찾음"
+    cols = []
+    for k in range(2):
+        pts = []
+        for sgn in (+1, -1):
+            run.set_offset(r, tuple(A[:, k] * 0.01 * sgn))
+            time.sleep(0.6)
+            p, _ = piece_centroid(grab_median(wrist), empty, near=p0)
+            pts.append(p)
+        cols.append(None if any(p is None for p in pts) else (pts[0] - pts[1]) / 0.02)
+    run.set_offset(r, (0.0, 0.0))
+    if any(c is None for c in cols):
+        return "손을 옮긴 뒤 폰을 놓침"
+    J = np.array(cols).T
+    bad = j_ok(J)
+    if bad:
+        return f"측정값이 이상함({bad})"
+    return p0, J, area
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("cmd", choices=("empty", "star", "test"))
@@ -82,6 +113,8 @@ def main() -> None:
     ap.add_argument("--only", nargs="*", default=None)
     ap.add_argument("--src", default="d4", help="star: 폰을 처음 놓아 둘 칸")
     ap.add_argument("--bins", nargs="*", default=None, help="star: 이 기울기 묶음만(예: 80)")
+    ap.add_argument("--squares", nargs="*", default=None, help="star: 기울기 묶음 대신 이 칸들을 하나씩 잼")
+    ap.add_argument("--skip-done", action="store_true", help="star --squares: 이미 잰 칸은 건너뜀")
     ap.add_argument("--lift", type=float, default=0.08)
     ap.add_argument("--open", type=float, default=20.0)
     ap.add_argument("--speed", type=float, default=0.025)
@@ -112,6 +145,31 @@ def main() -> None:
                 img = grab_median(wrist)
                 cv2.imwrite(str(HS.EMPTY_DIR / f"{sq}.png"), cv2.cvtColor(img, cv2.COLOR_RGB2BGR))
                 print(f"  [{i + 1}/{len(spots)}] {sq} 저장", flush=True)
+        elif a.cmd == "star" and a.squares:
+            servo = HS.HoverServo.load() or HS.HoverServo({"bins": {}})
+            servo.cal.update(open_pct=a.open, lift=a.lift)
+            done = servo.cal.setdefault("squares", {})
+            todo = [q for q in a.squares if not (a.skip_done and q in done)]
+            missing = [q for q in todo if HS.HoverServo.empty_image(q) is None or not pl.has(q)]
+            if missing:
+                raise SystemExit(f"빈 자리 사진 또는 기록 자세가 없는 칸: {missing} → 먼저 empty --only ...")
+            print("잴 칸:", " ".join(todo))
+            input(f"판에는 {a.src} 가운데 폰 하나만 두고(잴 칸들은 비우고) Enter ")
+            run.pick(a.src)
+            for q in todo:
+                run.place(q)  # 로봇이 놓은 자리 = 가르친 자세의 가운데
+                run.grip(a.open, 0.4)
+                res = measure_here(run, wrist, pl, q)
+                if isinstance(res, str):
+                    print(f"  {q}: {res} → 저장 안 함")
+                else:
+                    p0, J, area = res
+                    done[q] = {"p_star": p0.tolist(), "J": J.tolist(), "area": area}
+                    servo.save()
+                    print(f"  {q}: p_star {np.round(p0, 1)}  J(px/cm) {np.round(J / 100, 1).tolist()}  넓이 {area}")
+                run.pick(q)
+            run.place(a.src)
+            print(f"저장: {HS.CAL_FILE} (잰 칸 {len(done)}개: {' '.join(sorted(done))})")
         elif a.cmd == "star":
             groups: dict[str, list[str]] = {}
             for sq in spots:
