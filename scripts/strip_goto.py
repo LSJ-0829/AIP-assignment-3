@@ -35,23 +35,8 @@ from chessbot.taught import STORAGE, TaughtPlanner, is_square, load_taught  # no
 from taught_pick import Runner  # noqa: E402
 
 
-def set_slot(run, name: str, res: dict, data: dict) -> tuple[str, tuple[float, float], np.ndarray]:
-    """run의 수평 오프셋·높이 보정을 그 계산 칸에 맞춰 두고 (출발점, dxy, 목표 xy) 반환. 높이는 보관 칸 공통(S.storage_z)."""
-    base, dxy, target = slot_target(name, res, data)
-    run.dxy = dxy
-    run.zoff = S.storage_z(run.pl, target, name) - float(run.pl.tip(base)[0][2])
-    return base, dxy, target
-
-
-def slot_target(name: str, res: dict, data: dict) -> tuple[str, tuple[float, float], np.ndarray]:
-    """계산한 칸 → (출발점 자세 이름, 그 자세에서 옮길 xy(m), 목표 xy)."""
-    col, idx = ("w" if name.startswith("sw") else "b"), int(name[2:])
-    target = np.asarray(res[col][idx]["robot"], float)
-    offs = {k: np.array(v["tip_mm"][:2]) / 1000 for k, v in data["squares"].items()
-            if not is_square(k) and "tip_mm" in v}
-    base = min(offs, key=lambda k: np.linalg.norm(offs[k] - target))
-    d = target - offs[base]
-    return base, (float(d[0]), float(d[1])), target
+set_slot = S.set_slot
+slot_target = S.slot_target
 
 
 def star_slots(run, wrist, servo, res, data, slots, src, tasks=None) -> dict:

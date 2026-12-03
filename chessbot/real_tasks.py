@@ -153,6 +153,7 @@ class RealTasks:
         if self.wrist_board is not None and WB.EMPTY_FILE.exists():
             self.wrist_empty = cv2.cvtColor(cv2.imread(str(WB.EMPTY_FILE)), cv2.COLOR_BGR2RGB)
         self.last_dst: str | None = None  # move_checked가 실제로 놓은 자리(before_place로 바뀔 수 있음)
+        self.strip_res = None  # 삼각대로 계산한 파란 보관 띠 칸(chessbot.strip_slots). 있으면 보관 칸은 가르친 자세 대신 이것
         self.look_locator = None  # chess_tidy --look-offset 이면 넣음
         self.look_offsets: dict[str, dict] = {}
         STOP.unlink(missing_ok=True)
@@ -330,7 +331,10 @@ class RealTasks:
         for attempt in range(1 + self.max_retry):
             if src in self.look_offsets:
                 self.run.preset[src] = tuple(self.look_offsets[src]["dxy"])
-            self.run.pick(src)
+            if self._strip(src):
+                self.pick_storage(src)
+            else:
+                self.run.pick(src)
             g = self.wrist_held(f"{label}_{src}_try{attempt}")
             if g is not None:
                 self.log.add(step=label, src=src, attempt=attempt, wrist_held=g.held, wrist_score=round(g.score, 3))
@@ -350,6 +354,18 @@ class RealTasks:
                     return False
                 dst = nd
             self.last_dst = dst
+            if self._strip(dst):
+                # 보관 칸: 놓은 뒤 들어 올린 자리에서 손목으로 확인(삼각대는 보관 줄을 잘 못 봄)
+                seen = self.place_storage(dst)
+                self.log.add(step=label, src=src, dst=dst, attempt=attempt, ok=bool(seen) or seen is None,
+                             dst_seen=seen, grip=round(self.run.last_grip, 1))
+                if seen or seen is None:
+                    return True
+                v = self.snap(f"{label}_{dst}_miss{attempt}")
+                if not self.see(v, src).present:
+                    self.log.add(step=label, error="보관 칸에 안 보이고 출발 자리에도 없음(떨어뜨림?)")
+                    return False
+                continue
             self.run.place(dst)
             v = self.snap(f"{label}_{dst}_try{attempt}")
             at_dst, at_src = self.see(v, dst), self.see(v, src)
@@ -365,6 +381,79 @@ class RealTasks:
                 self.log.add(step=label, error="기물이 출발 자리에도 목표 자리에도 보이지 않음(떨어뜨림?)")
                 return False
         return False
+
+    # ---------------------------------------------------------------- 파란 보관 띠(계산 칸)
+    def compute_storage(self, view: View) -> bool:
+        """삼각대 사진으로 보관 칸 좌표 계산(chessbot.strip_slots). 손목 카메라·맞춤 보정이 있어야 씀."""
+        from chessbot import strip_slots as S
+        if self.wrist is None or getattr(self.run, "servo", None) is None:
+            return False
+        taught_px = {s: view.pose.project(self.spot_base(s) + SPOT_BIAS)[0] for s in STORAGE["w"] + STORAGE["b"]
+                     if s in self.data["squares"]}
+        res = S.compute_slots(view.rgb, view.bv, self.M, taught_px, spot_bias=SPOT_BIAS)
+        if "w" not in res:
+            self.log.add(step="storage", warn="파란 보관 띠 두 개를 못 찾음 → 가르친 보관 자세로")
+            return False
+        self.strip_res = res
+        self.log.add(step="storage", note="파란 띠 칸 좌표 계산")
+        return True
+
+    def _strip(self, name: str) -> bool:
+        return self.strip_res is not None and name[:2] in ("sw", "sb")
+
+    def _goto_slot(self, name: str) -> str:
+        from chessbot import strip_slots as S
+        base, _, _ = S.set_slot(self.run, name, self.strip_res, self.data)
+        return base
+
+    def _reset_offsets(self) -> None:
+        self.run.dxy, self.run.zoff = (0.0, 0.0), 0.0
+
+    def _strip_occupied(self, name: str, base: str) -> bool | None:
+        """지금 손이 base 칸 위(들기 높이)에 있을 때 그 칸에 말이 있는지(파란 띠 손목 분석)."""
+        from chessbot import strip_servo as SS
+        occ, how = SS.occupied(self.run, base, None, self.wrist, self.run.servo, tag=name)
+        self.log.add(step="slot_check", spot=name, occupied=occ, how=how)
+        return occ
+
+    def pick_storage(self, name: str) -> float:
+        """보관 칸 말 집기: 계산 칸 위 → 손목으로 말 가운데에 맞춤 → 집기."""
+        from chessbot import strip_servo as SS
+        base = self._goto_slot(name)
+        self.run.go_hover(base)
+        self.run.grip(getattr(self.run.a, "open_offboard", self.run.a.open), 0.4)
+        aligned = SS.align(self.run, base, self.wrist, self.run.servo, "pick", tag=name,
+                           log=lambda m: self.log.add(step="align", msg=m.strip()))
+        self.run.preset[base] = aligned
+        g = self.run.pick(base)
+        self._reset_offsets()
+        return g
+
+    def place_storage(self, name: str) -> bool | None:
+        """보관 칸에 놓기(계산 칸·높이) → 들어 올린 자리에서 손목으로 놓였는지."""
+        base = self._goto_slot(name)
+        self.run.place(base)
+        seen = self._strip_occupied(name, base)
+        self._reset_offsets()
+        return seen
+
+    def confirm_slot_strip(self, color: str, dst: str, fill_gaps: bool) -> str | None:
+        """말을 든 채 계산 칸 위에 와서 손목으로 비었는지 보고, 차 있으면 기록을 고치고 다음 칸으로."""
+        spot = dst
+        while True:
+            base = self._goto_slot(spot)
+            self.run.go_hover(base)
+            occ = self._strip_occupied(spot, base)
+            if not occ:
+                return spot
+            k = STORAGE[color].index(spot)
+            self.state[color][k] = "?"
+            save_state(self.state)
+            nk = next_free(self.state, color, fill_gaps=fill_gaps)
+            if nk is None:
+                self._reset_offsets()
+                return None
+            spot = STORAGE[color][nk]
 
     def slot_seen_occupied(self, spot: str) -> bool | None:
         """손목 카메라로 보관 자리가 차 있는지(chessbot.hover_servo.occupied). 손목·보정 없으면 None(기록을 믿음)."""
@@ -426,6 +515,7 @@ class RealTasks:
     # ================================================================== 태스크 1: sort
     def task_sort(self, count: int, wait_s: float = 120.0) -> dict:
         v0 = self.snap("start")
+        self.compute_storage(v0)
         board0 = v0.on_board()
         order: dict[str, list[str]] = {"w": [], "b": []}
         results = []
@@ -456,8 +546,9 @@ class RealTasks:
                 self.log.add(step="sort", error=f"{seen.color} 보관 줄이 가득 참")
                 break
             col = seen.color
+            chk = self.confirm_slot_strip if self.strip_res is not None else self.confirm_slot
             ok = self.move_checked(HAND, STORAGE[col][k], f"sort{i + 1}",
-                                   before_place=lambda d, col=col: self.confirm_slot(col, d, fill_gaps=False))
+                                   before_place=lambda d, col=col, chk=chk: chk(col, d, fill_gaps=False))
             if self.last_dst is not None:
                 k = STORAGE[col].index(self.last_dst)
             dst = STORAGE[col][k]
@@ -488,6 +579,7 @@ class RealTasks:
             save_state(self.state)
             self.log.add(step="clear", note="보관 줄 기록 비움: 0번부터 놓음")
         v0 = self.snap("start")
+        self.compute_storage(v0)
         before = {c: list(self.state[c]) for c in ("w", "b")}
         pieces = v0.on_board()
         results = []
@@ -511,8 +603,9 @@ class RealTasks:
                     self.log.add(step="clear", error=f"{color} 보관 줄이 가득 참")
                     full = True
                     break
+                chk = self.confirm_slot_strip if self.strip_res is not None else self.confirm_slot
                 ok = self.move_checked(sq, STORAGE[color][k], f"clear_{sq}",
-                                       before_place=lambda d, col=color: self.confirm_slot(col, d, fill_gaps=True))
+                                       before_place=lambda d, col=color, chk=chk: chk(col, d, fill_gaps=True))
                 if self.last_dst is not None:
                     k = STORAGE[color].index(self.last_dst)
                 dst = STORAGE[color][k]
@@ -601,6 +694,7 @@ class RealTasks:
         if self.kind_mode == "height" and not self.kinds:
             raise SystemExit(f"종류 보정값이 없습니다({KINDS_FILE}): python scripts/run_task.py calibrate <종류> --color <w|b>")
         v0 = self.snap("start")
+        self.compute_storage(v0)
         if v0.on_board():
             self.log.add(step="setup", warn=f"판 위에 기물이 있음: {v0.on_board()}")
         targets = {c: start_squares(c) for c in colors}

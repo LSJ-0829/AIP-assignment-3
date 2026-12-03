@@ -189,6 +189,26 @@ def board_m_to_robot(p_board: np.ndarray, M: np.ndarray) -> np.ndarray:
     return fr @ M
 
 
+def slot_target(name: str, res: dict, data: dict) -> tuple[str, tuple[float, float], np.ndarray]:
+    """계산한 칸 → (출발점 자세 이름: 가르친 판 밖 자리 중 가장 가까운 것, 그 자세에서 옮길 xy(m), 목표 xy)."""
+    from chessbot.taught import is_square
+    col, idx = ("w" if name.startswith("sw") else "b"), int(name[2:])
+    target = np.asarray(res[col][idx]["robot"], float)
+    offs = {k: np.array(v["tip_mm"][:2]) / 1000 for k, v in data["squares"].items()
+            if not is_square(k) and "tip_mm" in v}
+    base = min(offs, key=lambda k: np.linalg.norm(offs[k] - target))
+    d = target - offs[base]
+    return base, (float(d[0]), float(d[1])), target
+
+
+def set_slot(run, name: str, res: dict, data: dict) -> tuple[str, tuple[float, float], np.ndarray]:
+    """run(taught_pick.Runner)의 수평 오프셋·높이 보정을 계산 칸에 맞춰 두고 (출발점, dxy, 목표 xy) 반환."""
+    base, dxy, target = slot_target(name, res, data)
+    run.dxy = dxy
+    run.zoff = storage_z(run.pl, target, name) - float(run.pl.tip(base)[0][2])
+    return base, dxy, target
+
+
 def compute_slots(rgb: np.ndarray, bv: V.BoardView, M: np.ndarray, taught_px: dict[str, np.ndarray],
                   spot_bias=(0.0, 0.0, 0.0)) -> dict:
     """{'w': [16개 {'px', 'board', 'robot'}], 'b': [...]} 와 띠 목록. taught_px: 가르친 sw0·sb0의 사진 좌표(색 정하기용)."""
