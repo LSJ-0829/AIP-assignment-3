@@ -82,6 +82,9 @@ def main() -> None:
     loc = LookLocator(wb, wemp, load_taught(), real_look_deg())
     offs = loc.find_pieces(w)  # 덩어리마다 받침 → 칸(칸 가운데서 벗어난 말도)
     print("손목(받침 기준):", {k: v["color"] for k, v in sorted(offs.items(), key=lambda kv: (kv[0][1], kv[0][0]))} or "없음")
+    for sq in [s for s in wr if s not in offs and loc.leaning_head_of(s, offs)]:
+        print(f"    {sq}: {loc.leaning_head_of(sq, offs)} 말의 기울어 보인 머리로 보고 뺌")
+        wr.pop(sq)
     for sq, o in offs.items():
         wr.setdefault(sq, o["color"])
     for sq in sorted(offs, key=lambda s: (s[1], s[0])):

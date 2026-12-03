@@ -86,7 +86,7 @@ class LookLocator:
             out[sq] = {"uv": b, "d_uv": d_uv, "dxy": dxy, "ok": bool(np.linalg.norm(dxy) <= MAX_OFFSET)}
         return out
 
-    MIN_BLOB_PX = 500  # 이보다 작은 덩어리는 잡음(2026-12-04: 폰 800~1000 px, 그림자·반사 166~388 px)
+    MIN_BLOB_PX = 650  # 이보다 작은 덩어리는 잡음(2026-12-04: 폰 761~1557 px, 그림자·판 자국 166~572 px)
     SAT_ORANGE = 100
 
     def find_pieces(self, rgb: np.ndarray) -> dict[str, dict]:
@@ -120,6 +120,23 @@ class LookLocator:
                            "color": color, "area": area}
         self.last_mask, self.last_aligned, self.last_ecc = mask, al, ecc
         return out
+
+    def leaning_head_of(self, square: str, found) -> str | None:
+        """square가 found(받침으로 찾은 칸) 중 어떤 말의 바로 바깥쪽 이웃이면 그 칸. 위에서 보면 키 큰 말의 머리가
+        nadir 반대쪽 이웃 칸 가운데를 덮어 칸 가운데 방식이 그 칸도 잡음(2026-12-04 e5 말 → e6 오검출)."""
+        f, r = "abcdefgh".index(square[0]), int(square[1]) - 1
+        c = np.array([f + 0.5, r + 0.5])
+        for s in found:
+            if s == square:
+                continue
+            cs = np.array(["abcdefgh".index(s[0]) + 0.5, int(s[1]) - 0.5])
+            d = cs - self.nadir_uv
+            n = float(np.linalg.norm(d))
+            if n < NEAR_NADIR_SQ:
+                continue
+            if np.linalg.norm(c - (cs + d / n)) < 0.75:
+                return s
+        return None
 
     def _base_from_pts(self, pts: np.ndarray) -> np.ndarray:
         c = pts.mean(0)

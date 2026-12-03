@@ -226,7 +226,13 @@ class RealTasks:
             # 방법 A: 덩어리마다 받침 위치 → 그 칸(칸 가운데서 벗어난 말도 잡힘), 집을 때 벗어난 만큼 옮김
             found = self.look_locator.find_pieces(w)
             self.look_offsets = {sq: o for sq, o in found.items() if o["ok"]}
-            have = {p.square for p in wp}
+            # 칸 가운데 방식으로만 잡힌 칸이 받침으로 찾은 말의 바로 바깥쪽 이웃이면 그 말의 기울어 보인 머리 → 뺌
+            dropped = {p.square: h for p in wp if p.square not in found
+                       and (h := self.look_locator.leaning_head_of(p.square, found))}
+            if dropped and stem is not None:
+                self.log.add(step="snap", note="기울어 보인 머리로 보고 뺌", dropped=dropped)
+            wp = [p for p in wp if p.square not in dropped]
+            have = {p.square for p in wp}  # 두 방식이 다 잡은 칸은 칸 가운데 방식 색(주황 판정이 더 안정)
             for sq, o in found.items():
                 if sq not in have:
                     wp.append(WB.WristPiece(sq, o["color"], np.asarray(o["uv"], float), o["area"], 0.0))
