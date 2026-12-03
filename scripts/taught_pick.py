@@ -231,6 +231,8 @@ def main() -> None:
     ap.add_argument("--grasp-dz", type=float, default=0.0)
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--file", type=Path, default=TAUGHT_FILE)
+    ap.add_argument("--servo", action="store_true",
+                    help="집기 직전 손목 카메라로 실제 기물 위치에 맞춤(chess_tidy와 같음, outputs/real/hover_servo.json)")
     a = ap.parse_args()
 
     cfg = RealConfig.load()
@@ -258,6 +260,13 @@ def main() -> None:
         robot._last = np.array([*np.radians(LOOK_DEG), 0.0])
     planner = TaughtPlanner(data, robot.adapter, cfg.joint_offsets_deg)
     run = Runner(robot, planner, a)
+    wrist = None
+    if a.servo and not a.dry_run:
+        from chessbot.hover_servo import HoverServo
+        from chessbot.real_io import RemoteCamera
+        run.servo = HoverServo.load()
+        wrist = run.wrist = RemoteCamera(cfg.wrist_url)
+        print("손목 맞춤:", "켬" if run.servo else "보정 파일 없음(hover_servo_cal.py)")
     ok = False
     try:
         if a.cmd == "check":
@@ -277,6 +286,8 @@ def main() -> None:
                 run.escape()
             except BaseException as exc:
                 print(f"복귀 중 오류: {exc}")
+        if wrist is not None:
+            wrist.close()
         robot.close()
 
 
