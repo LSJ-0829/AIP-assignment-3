@@ -133,26 +133,47 @@ class HoverServo:
             return None
         return bins.get(pitch_bin(rot))  # 다른 기울기 값은 빌려 쓰지 않음(p_star가 수십 px 다름)
 
-    def for_spot(self, name: str, rot: np.ndarray) -> tuple[dict | None, str]:
-        """칸별 보정(squares)이 있으면: 잰 칸은 그 값, 판의 다른 칸은 잰 칸들의 거리 가중 평균(가까운 칸일수록 큼).
-        2026-12-04: 기울기 묶음(10도)으로는 칸마다 79~89도로 다른 기울기를 못 따라감(c1에서 엉뚱한 말을 따라감)."""
-        sqs = self.cal.get("squares", {})
-        if name in sqs:
-            return sqs[name], "잰 칸"
-        if sqs and len(name) == 2 and name[0] in "abcdefgh" and name[1] in "12345678":
-            f, r = "abcdefgh".index(name[0]), int(name[1])
-            w, ps, Js = [], [], []
-            for k, c in sqs.items():
-                d = math.hypot(f - "abcdefgh".index(k[0]), r - int(k[1]))
-                w.append(1.0 / d ** 2)
-                ps.append(c["p_star"])
-                Js.append(c["J"])
-            w = np.array(w) / sum(w)
-            near = sorted(sqs, key=lambda k: math.hypot(f - "abcdefgh".index(k[0]), r - int(k[1])))[:2]
-            return {"p_star": (w @ np.array(ps)).tolist(),
-                    "J": np.tensordot(w, np.array(Js), axes=1).tolist()}, "보간(" + "·".join(near) + " 근처)"
-        c = self.for_rot(rot)
-        return c, "기울기 묶음"
+    MAX_PITCH_DIFF = 3.0  # 도: 잰 자리와 기울기가 이보다 다르면 빌려 쓰지 않음(맞춤 안 함)
+    MAX_HEIGHT_DIFF = 0.005  # m: 보는 높이(로봇 가까운 칸은 8 cm까지 못 올라감)
+
+    @staticmethod
+    def spot_geom(pl, name: str) -> tuple[float, float]:
+        """(집기 자세 기울기 도, 들기 높이 m). 목표 위치(p_star)는 주로 이 둘로 정해짐."""
+        _, rot = pl.tip(name)
+        pitch = math.degrees(math.asin(float(np.clip(-rot[2, 2], -1, 1))))
+        path, _ = pl.vertical_path(name, 0.0, 0.08, step=0.002)
+        h = float(pl.kin.fk(path[-1])[0][2] - pl.tip(name)[0][2])
+        return pitch, h
+
+    def measured(self) -> dict[str, dict]:
+        """잰 자리 → 값. 칸별로 잰 것(squares)과 기울기 묶음 대표 자리(bins의 square)를 모두."""
+        out = {c["square"]: c for c in self.cal.get("bins", {}).values() if "square" in c}
+        out.update(self.cal.get("squares", {}))
+        return out
+
+    def for_spot(self, name: str, pl) -> tuple[dict | None, str]:
+        """잰 자리면 그 값. 아니면 기울기·들기 높이가 가장 비슷한 잰 자리의 값을 빌려 씀(차이가 크면 None = 맞춤 안 함).
+        2026-12-04: 판 위 거리로 보간하면 기울기가 다른 칸 값이 섞임(칸마다 79~89도, 목표 위치가 30~40 px 다름)."""
+        meas = self.measured()
+        if name in meas:
+            return meas[name], "잰 자리"
+        if not meas:
+            return None, "보정 없음"
+        pitch, h = self.spot_geom(pl, name)
+        best, cost = None, None
+        for k in meas:
+            if not pl.has(k):
+                continue
+            pk, hk = self.spot_geom(pl, k)
+            dp, dh = abs(pk - pitch), abs(hk - h)
+            if dp > self.MAX_PITCH_DIFF or dh > self.MAX_HEIGHT_DIFF:
+                continue
+            c = dp + dh * 1000 / 2.0
+            if cost is None or c < cost:
+                best, cost = k, c
+        if best is None:
+            return None, f"기울기 {pitch:.0f}도·높이 {h * 100:.1f} cm와 비슷한 잰 자리 없음"
+        return meas[best], f"{best} 값 빌림(기울기 {pitch:.0f}도)"
 
     @staticmethod
     def empty_image(name: str) -> np.ndarray | None:
@@ -177,9 +198,9 @@ class HoverServo:
         못 찾거나 너무 멀면 (0, 0)(가르친 자세 그대로)."""
         empty = self.empty_image(name)
         _, rot = run.pl.tip(name)
-        c, how = self.for_spot(name, rot)
+        c, how = self.for_spot(name, run.pl)
         if empty is None or c is None:
-            log(f"  [손목 맞춤] {name}: 보정 없음(빈 자리 사진 {'있음' if empty is not None else '없음'}) → 기록 자세로")
+            log(f"  [손목 맞춤] {name}: 맞춤 안 함({how if c is None else '빈 자리 사진 없음'}) → 기록 자세로")
             return 0.0, 0.0
         A = tool_axes(rot)
         J = np.array(c["J"], float)
