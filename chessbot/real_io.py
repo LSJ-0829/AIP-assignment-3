@@ -28,6 +28,15 @@ REAL_DIR = ROOT / "outputs" / "real"  # 실물 보정 결과(카메라 정렬, �
 REAL_CONFIG = REAL_DIR / "real_config.json"
 # 실물 집기 자세 pitch 순서: 수직(90도)을 먼저, 안 되는 먼 칸만 덜 기울인 순서로(뒤로 젖히는 100도 이상은 쓰지 않음)
 REAL_PITCHES = (90.0, 80.0, 70.0, 60.0, 50.0, 40.0)
+# 실물 대기·사진 자세(관절 5개, 모델 각 도). 손목 카메라로 판이 보이게 맞춘 값(scripts/look_jog.py), 없으면 env.LOOK_DEG
+LOOK_POSE_FILE = ROOT / "config" / "look_pose.json"
+
+
+def real_look_deg() -> tuple[float, ...]:
+    if LOOK_POSE_FILE.exists():
+        return tuple(float(x) for x in json.loads(LOOK_POSE_FILE.read_text(encoding="utf-8"))["look_deg"])
+    from chessbot.env import LOOK_DEG
+    return tuple(LOOK_DEG)
 
 
 @dataclass

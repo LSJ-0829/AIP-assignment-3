@@ -30,7 +30,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from chessbot.env import LOOK_DEG  # noqa: E402
-from chessbot.real_io import RealConfig, RealRobot  # noqa: E402
+from chessbot.real_io import RealConfig, RealRobot, real_look_deg  # noqa: E402
 from chessbot.taught import BOARD_H, ORDER, TAUGHT_FILE, TaughtPlanner, is_square, load_taught  # noqa: E402
 
 DT = 0.02
@@ -113,7 +113,7 @@ class Runner:
         self.where = (sq, self.lift_of(sq))
 
     def go_look(self) -> None:
-        q_look = np.radians(np.array(LOOK_DEG))
+        q_look = np.radians(np.array(real_look_deg()))
         self.joint_move(q_look, deg_s=min(self.a.joint_speed, 15.0))
         self.where = None
 

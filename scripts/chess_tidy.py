@@ -43,7 +43,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from chessbot import real_tasks as T  # noqa: E402
 from chessbot.env import LOOK_DEG  # noqa: E402
-from chessbot.real_io import RealConfig, RealRobot, RemoteCamera  # noqa: E402
+from chessbot.real_io import RealConfig, RealRobot, RemoteCamera, real_look_deg  # noqa: E402
 from chessbot.taught import HAND, N_SLOTS, SPOTS, TaughtPlanner, is_square, load_taught  # noqa: E402
 from chessbot.wrist_check import REF_SQUARES, WristGripChecker, ref_path  # noqa: E402
 from taught_pick import Runner  # noqa: E402
@@ -153,7 +153,7 @@ def main() -> None:
     robot = RealRobot(cfg)
     run = Runner(robot, TaughtPlanner(data, robot.adapter, cfg.joint_offsets_deg), a)
     try:
-        robot.move_slowly(np.array([*np.radians(LOOK_DEG), run.g]), deg_per_s=12)
+        robot.move_slowly(np.array([*np.radians(real_look_deg()), run.g]), deg_per_s=12)
         run.q = robot.read_q()[:5]
         print(__doc__.split("입력:")[1].split("각 태스크")[0])
         if wrist is not None:
