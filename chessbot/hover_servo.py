@@ -31,9 +31,12 @@ NCC_T = 0.4  # 이보다 안 닮으면 바뀐 화소(무늬 있는 곳)
 FLAT_VAR = 20.0  # 두 사진 모두 이보다 밋밋하면 상관 대신 밝기·색 차이로
 DL_T, DAB_T = 25.0, 12.0
 PIECE_R_M = 0.010  # 평균 이동 반경(기물 받침 반지름 정도)
-MAX_OFFSET = 0.012  # 가르친 자세에서 최대 이만큼(m)까지만 옮김(반 칸): 넘으면 잘못 찾은 것
+# 가르친 자세에서 최대 이만큼(m)까지만 옮김: 이웃 칸 기물(25 mm)보다 가까움. 넘으면 잘못 찾은 것
+# (2026-12-04 시험: 보정 J가 관절 유격으로 실제보다 작게 재져 필요한 이동이 1.3배쯤 크게 계산됨 → 12 mm는 빠듯)
+MAX_OFFSET = 0.020
 TOL_PX = 4.0
-ITERS = 3
+ITERS = 4
+GAIN = 0.8  # 한 번에 계산값의 이만큼만 옮김(J가 부정확해도 되풀이하며 수렴)
 
 
 def pitch_bin(rot: np.ndarray) -> str:
@@ -177,9 +180,10 @@ class HoverServo:
                     f"→ 지금까지 {np.round(dxy * 1000, 1)} mm")
                 break
             e = p_star - p
+            log(f"  [손목 맞춤] {name} {it + 1}번째: 남은 오차 {np.linalg.norm(e):.0f} px")
             if np.linalg.norm(e) < TOL_PX:
                 break
-            d_tool = np.linalg.solve(J, e)
+            d_tool = GAIN * np.linalg.solve(J, e)
             new = dxy + A @ d_tool
             if np.linalg.norm(new) > MAX_OFFSET:
                 log(f"  [손목 맞춤] {name}: {np.linalg.norm(new) * 1000:.0f} mm 옮겨야 함(한도 {MAX_OFFSET * 1000:.0f}) "
