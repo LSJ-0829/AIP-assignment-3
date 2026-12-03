@@ -29,6 +29,7 @@ import numpy as np
 from chessbot import board_vision as V
 from chessbot.real_io import REAL_DIR
 from chessbot.taught import HAND, N_SLOTS, STORAGE, is_square
+from chessbot.wrist_check import WristGripChecker
 
 ROOT = Path(__file__).resolve().parents[1]
 STATE_FILE = REAL_DIR / "storage_state.json"
@@ -75,8 +76,12 @@ def save_state(d: dict) -> None:
     STATE_FILE.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
-def next_free(state: dict, color: str) -> int | None:
-    """그 색 보관 줄에서 마지막으로 찬 자리 다음 자리(앞에 빈 자리가 있어도 뒤에 붙임: '순서대로' 판정용)."""
+def next_free(state: dict, color: str, fill_gaps: bool = False) -> int | None:
+    """그 색 보관 줄에서 다음에 놓을 자리.
+    fill_gaps=False: 마지막으로 찬 자리 다음(앞에 빈 자리가 있어도 뒤에 붙임: sort '순서대로' 판정용).
+    fill_gaps=True: 0번부터 가장 앞의 빈 자리(clear: 0, 1, 2, ... 15 순서로 채움)."""
+    if fill_gaps:
+        return next((i for i, v in enumerate(state[color]) if v is None), None)
     filled = [i for i, v in enumerate(state[color]) if v is not None]
     k = (max(filled) + 1) if filled else 0
     return k if k < N_SLOTS else None
@@ -118,8 +123,11 @@ class TaskLog:
 class RealTasks:
     """Runner(scripts/taught_pick.py) + 삼각대 카메라로 태스크를 수행합니다."""
 
-    def __init__(self, run, tripod, data: dict, task: str, max_retry: int = 2):
+    def __init__(self, run, tripod, data: dict, task: str, max_retry: int = 2, wrist=None):
         self.run, self.cam, self.data = run, tripod, data
+        # 손목 카메라(있고 빈손 기준 사진이 있으면): 집은 직후 쥐었는지 확인 → 빈손이면 놓으러 가지 않고 다시 집기
+        self.wrist = wrist
+        self.grip_checker = WristGripChecker() if wrist is not None else None
         self.max_retry = max_retry
         self.state = load_state()
         self.out_dir = REAL_DIR / f"task_{task}_{datetime.now():%Y%m%d_%H%M%S}"
@@ -242,11 +250,39 @@ class RealTasks:
         self.empty, self.empty_corners = v.rgb, v.bv.corners
         return v
 
+    # ---- 손목 카메라로 쥐었는지
+    def wrist_held(self, tag: str):
+        """집어 든 직후 손목 사진으로 쥐었는지. 손목 카메라·기준 사진이 없으면 None(확인 안 함)."""
+        if self.grip_checker is None or not self.grip_checker.ready:
+            return None
+        time.sleep(0.4)  # 팔이 멈춘 뒤 프레임
+        try:
+            rgb = self.wrist.grab()
+        except OSError as exc:
+            self.log.add(step="wrist", warn=f"손목 카메라 오류: {exc}")
+            return None
+        res = self.grip_checker.check(rgb)
+        self.n_snap += 1
+        cv2.imwrite(str(self.out_dir / f"{self.n_snap:03d}_wrist_{tag}.png"),
+                    cv2.cvtColor(self.grip_checker.draw(rgb, res), cv2.COLOR_RGB2BGR))
+        return res
+
     # ---- 확인하며 옮기기
     def move_checked(self, src: str, dst: str, label: str) -> bool:
-        """src → dst. 놓은 뒤 사진으로 dst에 기물이 있는지 확인, 없고 src에 남아 있으면 다시 집기."""
+        """src → dst. 집은 직후 손목 카메라로 쥐었는지 확인(빈손이면 놓으러 가지 않고 다시 집기),
+        놓은 뒤 삼각대 사진으로 dst에 기물이 있는지 확인, 없고 src에 남아 있으면 다시 집기."""
         for attempt in range(1 + self.max_retry):
             self.run.pick(src)
+            g = self.wrist_held(f"{label}_{src}_try{attempt}")
+            if g is not None:
+                self.log.add(step=label, src=src, attempt=attempt, wrist_held=g.held, wrist_score=round(g.score, 3))
+                if not g.held:
+                    # 빈손: 출발 자리에 말이 남아 있는지 삼각대로 보고, 있으면 다시 집기
+                    v = self.snap(f"{label}_{src}_miss{attempt}")
+                    if not self.see(v, src).present:
+                        self.log.add(step=label, error="손목: 빈손, 출발 자리에도 말이 안 보임(밀었거나 인식 오류)")
+                        return False
+                    continue
             self.run.place(dst)
             v = self.snap(f"{label}_{dst}_try{attempt}")
             at_dst, at_src = self.see(v, dst), self.see(v, src)
@@ -317,9 +353,14 @@ class RealTasks:
         return summary
 
     # ================================================================== 태스크 2: clear
-    def task_clear(self, wait_enter: bool = True) -> dict:
+    def task_clear(self, wait_enter: bool = True, from_zero: bool = False) -> dict:
+        """from_zero: 보관 줄을 사람이 비웠다고 보고 기록을 지운 뒤 색마다 0번부터 15번까지 차례로 놓음."""
         if wait_enter:
             input("\n'게임 끝' 입력: Enter를 누르면 판 정리를 시작합니다 ")
+        if from_zero:
+            self.state = {"w": [None] * N_SLOTS, "b": [None] * N_SLOTS}
+            save_state(self.state)
+            self.log.add(step="clear", note="보관 줄 기록 비움: 0번부터 놓음")
         v0 = self.snap("start")
         before = {c: list(self.state[c]) for c in ("w", "b")}
         pieces = v0.on_board()
@@ -330,7 +371,7 @@ class RealTasks:
         for sq, color in todo:
             if self.stop_requested():
                 break
-            k = next_free(self.state, color)
+            k = next_free(self.state, color, fill_gaps=True)
             if k is None:
                 self.log.add(step="clear", error=f"{color} 보관 줄이 가득 참")
                 break

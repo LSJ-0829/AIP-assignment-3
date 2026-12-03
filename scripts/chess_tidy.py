@@ -8,11 +8,15 @@
 입력:
     1      태스크 1(sort): 인계 자리(흰 상자 위)에 놓인 잡힌 말을 색에 맞게 sw(흰)/sb(주황) 보관 줄로.
            '1 3' = 3개 연속으로 기다리며 정리. 말이 놓이길 최대 120초 기다림.
-    2      태스크 2(clear): 판 위 모든 말을 색에 맞게 sw/sb 보관 줄로.
+    2      태스크 2(clear): 판 위 모든 말을 색에 맞게 sw/sb 보관 줄 0번부터 15번까지 차례로.
+           보관 줄 기록에 말이 있으면 실제로 비웠는지 물어봄(y = 기록 지우고 0번부터).
     3      태스크 3(setup): 보관 줄의 모든 말을 종류를 판별해 시작 칸으로.
     l      지금 상태 보기(판 위 말, 인계 자리, 보관 줄 기록)
     c R    종류 보정: 인계 자리에 그 종류 말(K Q R B N P)을 세워 두고 입력(태스크 3 전에 종류마다 1~2번)
     s      보관 줄 기록 보기 / 's empty' = 모두 비었다고 기록(손으로 치운 뒤)
+    w      손목 카메라 '빈손' 기준 사진: 집게를 비우고 입력(d4·e4 위에서 집게를 닫고 찍음, 처음 한 번·조명 바뀌면)
+    w e2   손목 확인 시험: e2 말을 집어 손목 점수를 보여 주고 제자리에 놓음(빈손 점수보다 확실히 커야 함)
+           손목 기준 사진이 있으면 모든 태스크에서 집은 직후 손목으로 쥐었는지 확인(빈손이면 놓으러 가지 않고 다시 집기).
     e      빈 자리 기준 사진 다시 찍기(보관·인계 자리를 모두 비우고; 삼각대를 옮겼을 때)
            판도 비어 있으면 '빈 판이 맞습니까(y)'에 y → 빈 판 사진도 새로 저장(흰 말 받침 찾기용)
 
@@ -28,6 +32,9 @@ import json
 import sys
 from pathlib import Path
 
+import time
+
+import cv2
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -37,7 +44,8 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from chessbot import real_tasks as T  # noqa: E402
 from chessbot.env import LOOK_DEG  # noqa: E402
 from chessbot.real_io import RealConfig, RealRobot, RemoteCamera  # noqa: E402
-from chessbot.taught import HAND, N_SLOTS, SPOTS, TaughtPlanner, load_taught  # noqa: E402
+from chessbot.taught import HAND, N_SLOTS, SPOTS, TaughtPlanner, is_square, load_taught  # noqa: E402
+from chessbot.wrist_check import REF_SQUARES, WristGripChecker, ref_path  # noqa: E402
 from taught_pick import Runner  # noqa: E402
 
 NAMES = {"1": "sort", "2": "clear", "3": "setup"}
@@ -76,6 +84,37 @@ def calibrate(tasks: T.RealTasks, kind: str, color: str | None) -> None:
     print("  종류별 평균 높이:", {k: v["h"] for k, v in sorted(d[col].items(), key=lambda kv: kv[1]["h"])})
 
 
+def wrist_calibrate(run, wrist) -> None:
+    """빈손으로 집게를 닫고 기준 칸 위(들어 올린 높이 = 집은 직후와 같은 곳)에서 손목 사진을 찍어 둠."""
+    for sq in REF_SQUARES:
+        run.go_hover(sq)
+        run.grip(run.a.close, 0.8)
+        time.sleep(0.8)
+        frames = [wrist.grab() for _ in range(3)]
+        img = np.median(np.stack(frames), axis=0).astype(np.uint8)
+        cv2.imwrite(str(ref_path(sq)), cv2.cvtColor(img, cv2.COLOR_RGB2BGR))
+        print(f"  손목 빈손 기준 저장: {ref_path(sq)}")
+    chk = WristGripChecker()
+    if not T.REAL_DIR.joinpath("wrist_grip.json").exists():
+        chk.save_cfg()
+    res = chk.check(wrist.grab())
+    cv2.imwrite(str(T.REAL_DIR / "wrist_grip_roi.png"), cv2.cvtColor(chk.draw(wrist.grab(), res), cv2.COLOR_RGB2BGR))
+    print(f"  지금(빈손) 점수 {res.score:.2f} (기준 {chk.frac}). 노란 사각형이 집게 끝에 있는지 확인: "
+          f"{T.REAL_DIR / 'wrist_grip_roi.png'}")
+
+
+def wrist_test(tasks: T.RealTasks, sq: str) -> None:
+    run = tasks.run
+    run.pick(sq)
+    g = tasks.wrist_held(f"test_{sq}")
+    run.place(sq)
+    if g is None:
+        print("  손목 기준 사진이 없습니다: 먼저 'w'")
+    else:
+        print(f"  {sq} 집은 뒤 손목 점수 {g.score:.2f} → {'쥠' if g.held else '빈손'} (기준 {tasks.grip_checker.frac}, "
+              f"사진: {tasks.out_dir})")
+
+
 def look(tasks: T.RealTasks, data: dict) -> None:
     v = tasks.snap("look")
     print("  판 위:", v.on_board() or "없음")
@@ -106,12 +145,19 @@ def main() -> None:
         print("빈 자리 기준 사진이 없습니다. 보관·인계 자리를 비우고 'e'를 먼저 입력하세요.")
 
     tri = RemoteCamera(cfg.tripod_url)
+    try:
+        wrist = RemoteCamera(cfg.wrist_url)
+    except OSError as exc:
+        wrist = None
+        print(f"손목 카메라 없음({cfg.wrist_url}: {exc}): 손목 확인 없이 진행")
     robot = RealRobot(cfg)
     run = Runner(robot, TaughtPlanner(data, robot.adapter, cfg.joint_offsets_deg), a)
     try:
         robot.move_slowly(np.array([*np.radians(LOOK_DEG), run.g]), deg_per_s=12)
         run.q = robot.read_q()[:5]
         print(__doc__.split("입력:")[1].split("각 태스크")[0])
+        if wrist is not None:
+            print("손목 확인:", "켬" if WristGripChecker().ready else "꺼짐(빈손 기준 사진 없음: 'w')")
         if T.KINDS_FILE.exists():
             k = json.loads(T.KINDS_FILE.read_text(encoding="utf-8"))
             print("종류 보정됨:", {c: sorted(v) for c, v in k.items()}, "(태스크 3은 보정된 종류만 구분합니다)")
@@ -130,20 +176,41 @@ def main() -> None:
                     T.save_state({"w": [None] * N_SLOTS, "b": [None] * N_SLOTS})
                 show_storage()
                 continue
-            name = NAMES.get(cmd, {"l": "look", "c": "calibrate", "e": "empty"}.get(cmd))
+            name = NAMES.get(cmd, {"l": "look", "c": "calibrate", "e": "empty", "w": "wrist"}.get(cmd))
             if name is None:
-                print("  1 / 2 / 3 / l / c 종류 / s / e   (끄기: Ctrl+C)")
+                print("  1 / 2 / 3 / l / c 종류 / s / e / w [칸]   (끄기: Ctrl+C)")
                 continue
             try:
-                tasks = T.RealTasks(run, tri, data, name)
-                if name not in ("empty", "look") and tasks.empty is None:
+                if name == "wrist" and wrist is None:
+                    print("  손목 카메라가 연결되지 않았습니다(windows_camera_server.py --port 8766)")
+                    continue
+                if name == "wrist" and not rest:
+                    input("  집게가 비어 있는지 확인하고 Enter > ")
+                    wrist_calibrate(run, wrist)
+                    run.go_look()
+                    continue
+                tasks = T.RealTasks(run, tri, data, name, wrist=wrist)
+                if name == "wrist":
+                    if not is_square(rest[0]):
+                        print("  예: w e2  (판 위 말이 있는 칸)")
+                        continue
+                    wrist_test(tasks, rest[0])
+                elif name not in ("empty", "look") and tasks.empty is None:
                     print("  빈 자리 기준 사진이 없습니다: 보관·인계 자리를 비우고 'e'")
                     continue
                 if name == "sort":
                     n = int(rest[0]) if rest else 1
                     print_summary(tasks.task_sort(n, wait_s=a.wait))
                 elif name == "clear":
-                    print_summary(tasks.task_clear(wait_enter=False))
+                    st = T.load_state()
+                    n_w, n_b = (sum(v is not None for v in st[c]) for c in ("w", "b"))
+                    from_zero = True
+                    if n_w or n_b:
+                        show_storage()
+                        ans = input(f"  보관 줄 기록에 말이 있습니다(흰 {n_w}, 주황 {n_b}). 실제로 비웠으면 y → 0번부터, "
+                                    "아니면 Enter → 앞의 빈 자리부터 > ").strip().lower()
+                        from_zero = ans == "y"
+                    print_summary(tasks.task_clear(wait_enter=False, from_zero=from_zero))
                 elif name == "setup":
                     if not T.KINDS_FILE.exists():
                         print("  종류 보정값이 없습니다: 말을 인계 자리에 세우고 'c R' 처럼 입력")
@@ -186,6 +253,8 @@ def main() -> None:
         except BaseException:
             pass
         tri.close()
+        if wrist is not None:
+            wrist.close()
         robot.close()
         print("끝")
 
