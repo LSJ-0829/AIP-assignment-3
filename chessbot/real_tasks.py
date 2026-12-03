@@ -559,14 +559,14 @@ class RealTasks:
                                  w=round(m.width_mm, 1), kind=kind, cands=[(round(d, 2), k_) for d, k_ in cands[:3]])
                 if m.color and m.color != c:
                     self.log.add(step="setup", warn=f"{slot}의 색이 기록({c})과 다르게 보임({m.color}): 기록 색으로 진행")
-                if kind is None:
-                    # 둘 곳이 없으면 원래 자리로 되돌림
+                dst = None if kind is None else next((s_ for s_ in targets[c][kind] if s_ not in occupied_sq), None)
+                if kind is None or dst is None:
+                    # 판별 실패이거나 그 종류의 시작 칸이 다 찼으면(판 위에 말이 남음) 원래 자리로 되돌림
                     self.move_checked(HAND, slot, f"setup_back_{slot}")
                     self.state[c][k] = "?"
                     save_state(self.state)
                     results.append({"slot": slot, "ok": False, "why": "종류 판별 실패/자리 없음"})
                     continue
-                dst = next(s for s in targets[c][kind] if s not in occupied_sq)
                 ok = self.move_checked(HAND, dst, f"setup_{kind}")
                 if ok:
                     occupied_sq.add(dst)
@@ -580,6 +580,6 @@ class RealTasks:
         ok_all = bool(results) and all(r.get("ok") for r in results) and color_ok
         summary = {"task": "setup", "success": ok_all, "pieces": len(results), "placed_ok": len(placed),
                    "colors_on_targets_ok": color_ok, "board_after": final, "results": results,
-                   "note": "종류 정답 여부는 사람이 사진으로 확인(로봇은 측정 높이로 판별)"}
+                   "note": "종류 정답 여부는 사람이 사진으로 확인(로봇은 VLM 또는 측정 높이로 판별)"}
         self.log.save(summary=summary)
         return summary
