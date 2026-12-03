@@ -5,6 +5,9 @@
     python scripts/strip_goto.py sw0 --dz 0.0     # 집는 높이까지(말 없는 칸에서만)
     python scripts/strip_goto.py sw0 --forward 5  # sw0 계산 위치를 앞(8랭크·삼각대 쪽)으로 5 mm 더 보정해 저장하고 가 봄
     python scripts/strip_goto.py sw0 --right -2   # 오른쪽(h파일 쪽) / 음수 = a파일 쪽. 보정은 config/strip_slot_adjust.json에 누적
+    python scripts/strip_goto.py sw3 --align place   # 3단계: 손목으로 파란 칸 가운데에 맞춘 뒤 내려가 봄(빈 칸)
+    python scripts/strip_goto.py sw3 --align pick    #        말 가운데에 맞춘 뒤 내려가 봄(말 있는 칸, 쥐지 않음)
+맞춤 사진: outputs/real/hover_servo_last/strip_<place|pick>_<칸>_<n>.png (초록 + = 목표, 파란 점 = 칸, 빨간 원 = 말)
 가르친 자세 중 계산 위치에 가장 가까운 판 밖 자리(보관·인계)를 출발점으로, 손 방향은 그대로 두고 위치만 옮김.
 """
 
@@ -47,6 +50,7 @@ def main() -> None:
     ap.add_argument("--dz", type=float, default=0.01, help="기록 높이(집는 높이) 위로 이만큼까지 내려감(m)")
     ap.add_argument("--forward", type=float, default=0.0, help="mm, 앞(8랭크·삼각대 쪽) 보정을 더함")
     ap.add_argument("--right", type=float, default=0.0, help="mm, 오른쪽(h파일 쪽) 보정을 더함")
+    ap.add_argument("--align", choices=("place", "pick"), default=None, help="손목으로 칸(place)·말(pick) 가운데에 맞춤")
     a = ap.parse_args()
     if a.forward or a.right:
         adj = S.load_adjust()
@@ -58,7 +62,12 @@ def main() -> None:
     cfg = RealConfig.load()
     data = load_taught()
     tri = RemoteCamera(cfg.tripod_url)
+    wrist = RemoteCamera(cfg.wrist_url) if a.align else None
     robot = RealRobot(cfg)
+    servo = None
+    if a.align:
+        from chessbot.hover_servo import HoverServo
+        servo = HoverServo.load()
     run = Runner(robot, TaughtPlanner(data, robot.adapter, cfg.joint_offsets_deg),
                  SimpleNamespace(lift=0.08, open=20.0, release=None, close=0.0, speed=0.025, joint_speed=20.0,
                                  check_dz=0.01, grasp_dz=0.0))
@@ -83,6 +92,12 @@ def main() -> None:
                 continue
             run.go_hover(base)
             run.grip(run.a.open, 0.4)
+            if a.align:
+                from chessbot import strip_servo as SS
+                if a.align == "place":
+                    occ, how = SS.occupied(run, base, run.dxy, wrist, servo, tag=name)
+                    print(f"  {name}: {'차 있음' if occ else ('비어 있음' if occ is not None else '판단 못 함')} ({how})")
+                SS.align(run, base, wrist, servo, a.align, tag=name)
             run.vertical(base, run.lift_of(base), a.dz)
             time.sleep(1.5)
             run.vertical(base, a.dz, run.lift_of(base))
@@ -93,6 +108,8 @@ def main() -> None:
         run.escape()
     finally:
         tri.close()
+        if wrist is not None:
+            wrist.close()
         robot.close()
 
 
