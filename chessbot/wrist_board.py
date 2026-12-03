@@ -120,49 +120,56 @@ class WristPiece:
     off_center: float
 
 
+# 밝은 칸(나뭇결 무늬 있음): 가운데 원의 무늬가 빈 판과 안 닮았고(NCC) 밝기 흩어짐이 커지면 기물
+# (그림자는 무늬를 그대로 두고 어둡게만 해서 빠짐)
+NCC_MAX = 0.25
+STD_RATIO_MIN = 1.5
+# 어두운 칸(무늬가 거의 없어 NCC가 프레임마다 -0.3~+0.2로 흔들림): 평균 밝기·색 변화로
+DARK_DL = 20.0  # 흰 말은 크게 밝아짐(+70)
+DARK_DAB = 10.0  # 주황 말은 색이 바뀜(20 넘음)
+DISC_R = 0.3  # 칸 단위
+
+
 def detect(rgb: np.ndarray, wb: WristBoard, empty: np.ndarray) -> tuple[list[WristPiece], np.ndarray]:
+    """칸마다 가운데 원(받침이 놓이는 곳)을 빈 판 사진과 비교.
+
+    2026-12-04 실측: 밝은 칸 위 흰 말은 칸보다 조금 어둡거나 비슷하고 윤곽도 흐려 밝기·경계 차이로는 못 찾음(e2, d1, a2, a4).
+    대신 정규화 상관(NCC)은 그림자·밝기 변화에 거의 안 바뀌고(무늬 유지) 기물이 무늬를 가리면 0 근처로 떨어짐.
+    어두운 칸은 무늬가 약해 NCC가 흔들리므로 밝기 흩어짐 비(std 비)도 같이 봄.
+    어두운 칸은 무늬가 약해 NCC가 흔들리므로(헛검출 b4·d4·f8) 평균 밝기·색 변화로 봄.
+    """
     h, w = rgb.shape[:2]
-    blur = cv2.GaussianBlur(rgb, (5, 5), 0)
-    lab = cv2.cvtColor(blur, cv2.COLOR_RGB2LAB).astype(np.float32)
-    lab0 = cv2.cvtColor(cv2.GaussianBlur(empty, (5, 5), 0), cv2.COLOR_RGB2LAB).astype(np.float32)
-    dL = lab[..., 0] - lab0[..., 0]
-    dab = np.linalg.norm(lab[..., 1:] - lab0[..., 1:], axis=2)
+    lab = cv2.cvtColor(rgb, cv2.COLOR_RGB2LAB).astype(np.float32)
+    lab0 = cv2.cvtColor(empty, cv2.COLOR_RGB2LAB).astype(np.float32)
+    L, L0 = lab[..., 0], lab0[..., 0]
+    sat = cv2.cvtColor(cv2.GaussianBlur(rgb, (5, 5), 0), cv2.COLOR_RGB2HSV)[..., 1]
     ys, xs = np.mgrid[0:h, 0:w]
     uv = wb.to_board(np.stack([xs.ravel(), ys.ravel()], 1)).reshape(h, w, 2)
-    inside = (uv[..., 0] > -0.6) & (uv[..., 0] < 8.6) & (uv[..., 1] > -0.6) & (uv[..., 1] < 8.6)
-    fg = (((dab > D_AB) | (dL > D_L)) & inside).astype(np.uint8)
-    fg = cv2.morphologyEx(fg, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
-    fg = cv2.morphologyEx(fg, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
-    hsv = cv2.cvtColor(blur, cv2.COLOR_RGB2HSV)
-    n, lab_img, stats, _ = cv2.connectedComponentsWithStats(fg, 8)
-    nadir_uv = wb.to_board(wb.nadir_xy)[0]
+    fg = np.zeros((h, w), np.uint8)
+    stats = {}
+    for f in range(8):
+        for r in range(8):
+            m = np.hypot(uv[..., 0] - (f + 0.5), uv[..., 1] - (r + 0.5)) < DISC_R
+            a, b = L[m], L0[m]
+            a0, b0 = a - a.mean(), b - b.mean()
+            ncc = float((a0 * b0).sum() / (np.sqrt((a0 * a0).sum() * (b0 * b0).sum()) + 1e-6))
+            dab = float(np.median(np.linalg.norm(lab[m][:, 1:] - lab0[m][:, 1:], axis=1)))
+            stats[f, r] = (m, ncc, float(a.std() / (b.std() + 1e-3)), float(a.mean() - b.mean()), dab)
     out = []
-    for k in range(1, n):
-        area = int(stats[k, cv2.CC_STAT_AREA])
-        if area < MIN_AREA:
-            continue
-        py, px = np.nonzero(lab_img == k)
-        r = np.hypot(px - wb.nadir_xy[0], py - wb.nadir_xy[1])
-        near = r <= np.percentile(r, 8)  # nadir에 가장 가까운 끝(받침 가장자리)
-        e_uv = wb.to_board(np.stack([px[near].mean(), py[near].mean()])[None])[0]
-        d = e_uv - nadir_uv
-        nd = np.linalg.norm(d)
-        if nd < 0.5:  # 거의 바로 아래: 덩어리 중심을 받침 중심으로
-            c_uv = wb.to_board(np.stack([px.mean(), py.mean()])[None])[0]
+    for (f, r), (m, ncc, ratio, dl, dab) in stats.items():
+        if (f + r) % 2 == 1:  # 밝은 칸(a1 = 어두운 칸)
+            hit = ncc < NCC_MAX and ratio > STD_RATIO_MIN
         else:
-            c_uv = e_uv + d / nd * BASE_R_SQ
-        if not (-0.5 <= c_uv[0] <= 8.5 and -0.5 <= c_uv[1] <= 8.5):
-            continue
-        fi, ri = int(np.clip(np.floor(c_uv[0]), 0, 7)), int(np.clip(np.floor(c_uv[1]), 0, 7))
-        sat = hsv[py, px, 1]
-        color = "b" if float(np.mean(sat > SAT_ORANGE)) > 0.25 else "w"
-        off = float(np.hypot(c_uv[0] - fi - 0.5, c_uv[1] - ri - 0.5))
-        out.append(WristPiece(FILES[fi] + str(ri + 1), color, c_uv, area, off))
-    best: dict[str, WristPiece] = {}
-    for p in out:
-        if p.square not in best or p.area > best[p.square].area:
-            best[p.square] = p
-    return sorted(best.values(), key=lambda p: (p.square[1], p.square[0])), fg
+            # 조명이 넓게 바뀐 만큼(2026-12-04 판 왼쪽 위 +15~30)은 빼고 봄: 주변 2칸 안 어두운 칸들의 밝기 변화 중앙값
+            near = [stats[k][3] for k in stats if k != (f, r) and (k[0] + k[1]) % 2 == 0
+                    and max(abs(k[0] - f), abs(k[1] - r)) <= 2]
+            hit = abs(dl - float(np.median(near))) > DARK_DL or dab > DARK_DAB
+        if hit:
+            color = "b" if float(np.mean(sat[m] > SAT_ORANGE)) > 0.25 else "w"
+            fg[m] = 1
+            out.append(WristPiece(FILES[f] + str(r + 1), color, np.array([f + 0.5, r + 0.5]),
+                                  int(m.sum()), round(1.0 - ncc, 2)))
+    return sorted(out, key=lambda p: (p.square[1], p.square[0])), fg
 
 
 def draw(rgb: np.ndarray, wb: WristBoard, pieces: list[WristPiece], fg: np.ndarray | None = None) -> np.ndarray:

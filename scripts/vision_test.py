@@ -51,6 +51,13 @@ def main() -> None:
     bv = V.find_board(t)
     emp = cv2.cvtColor(cv2.imread(str(REAL_DIR / "board_empty.png")), cv2.COLOR_BGR2RGB)
     emp_bv = bv_from_corners(np.load(REAL_DIR / "board_empty_corners.npy"))
+    L_now = float(cv2.cvtColor(t, cv2.COLOR_RGB2LAB)[..., 0].mean())
+    L_ref = float(cv2.cvtColor(emp, cv2.COLOR_RGB2LAB)[..., 0].mean())
+    if abs(L_now - L_ref) > 15:
+        print(f"주의: 삼각대 밝기가 빈 판 사진과 다름(지금 L {L_now:.0f}, 기준 {L_ref:.0f}): 조명이 바뀌었으면 기준과 같게")
+    if bv is None:
+        print("삼각대: 판 꼭짓점을 못 찾음(어둡거나 손·말이 가림) → 빈 판 사진 때 판 위치로 봄")
+        bv = emp_bv
     tp, tfg = V.detect(t, bv, empty_board=V.warp_to(emp, emp_bv, bv))
     tri = {p.square: p.color for p in tp}
 
