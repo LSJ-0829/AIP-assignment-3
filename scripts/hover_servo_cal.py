@@ -40,8 +40,9 @@ def grab_median(wrist, n: int = 3) -> np.ndarray:
     return np.median(np.stack(fs), axis=0).astype(np.uint8)
 
 
-def piece_centroid(rgb: np.ndarray, empty: np.ndarray) -> tuple[np.ndarray | None, int]:
-    """판에 폰 하나만 있을 때: 빈 자리 사진과 맞춘 뒤 바뀐 덩어리 중 사진 가운데 쪽에서 가장 큰 것의 중심."""
+def piece_centroid(rgb: np.ndarray, empty: np.ndarray, near=None) -> tuple[np.ndarray | None, int]:
+    """판에 폰 하나만 있을 때: 빈 자리 사진과 맞춘 뒤 바뀐 덩어리 중 사진 가운데 쪽에서 가장 큰 것의 중심.
+    near를 주면 그 점에서 가장 가까운 덩어리(손을 옮긴 뒤 같은 폰을 따라감, 2026-12-04 80도 묶음에서 다른 덩어리를 잡음)."""
     m = HS.changed_mask(rgb, empty)
     if HS.last_ecc < HS.MIN_ECC:
         print(f"    빈 자리 사진과 잘 안 맞음(ECC {HS.last_ecc:.2f})")
@@ -51,9 +52,26 @@ def piece_centroid(rgb: np.ndarray, empty: np.ndarray) -> tuple[np.ndarray | Non
     best, area = None, 0
     for k in range(1, n):
         a_, (cx, cy) = int(stats[k, cv2.CC_STAT_AREA]), cents[k]
-        if 300 <= a_ <= 30000 and 0.12 * w < cx < 0.88 * w and 0.08 * h < cy < 0.85 * h and a_ > area:
+        if not (300 <= a_ <= 30000 and 0.12 * w < cx < 0.88 * w and 0.08 * h < cy < 0.85 * h):
+            continue
+        if near is not None:
+            d = float(np.hypot(cx - near[0], cy - near[1]))
+            if d < 150 and (best is None or d < np.hypot(best[0] - near[0], best[1] - near[1])):
+                best, area = cents[k].astype(float), a_
+        elif a_ > area:
             best, area = cents[k].astype(float), a_
     return best, area
+
+
+def j_ok(J: np.ndarray) -> str | None:
+    """손 1 cm당 사진 이동이 말이 되는지: 두 축이 거의 수직(60~120도)이고 크기가 500~8000 px/m."""
+    n = np.linalg.norm(J, axis=0)
+    ang = float(np.degrees(np.arccos(np.clip(J[:, 0] @ J[:, 1] / (n[0] * n[1] + 1e-9), -1, 1))))
+    if not (60 <= ang <= 120):
+        return f"두 축 사이 각 {ang:.0f}도"
+    if not ((500 <= n).all() and (n <= 8000).all()):
+        return f"크기 {np.round(n).tolist()} px/m"
+    return None
 
 
 def main() -> None:
@@ -63,6 +81,7 @@ def main() -> None:
     ap.add_argument("--spots", choices=("board", "all"), default="board")
     ap.add_argument("--only", nargs="*", default=None)
     ap.add_argument("--src", default="d4", help="star: 폰을 처음 놓아 둘 칸")
+    ap.add_argument("--bins", nargs="*", default=None, help="star: 이 기울기 묶음만(예: 80)")
     ap.add_argument("--lift", type=float, default=0.08)
     ap.add_argument("--open", type=float, default=20.0)
     ap.add_argument("--speed", type=float, default=0.025)
@@ -101,7 +120,9 @@ def main() -> None:
             for b, sqs in groups.items():
                 tips = np.array([pl.tip(s)[0] for s in sqs])
                 reps[b] = sqs[int(np.argmin(np.linalg.norm(tips - tips.mean(0), axis=1)))]
-            print("기울기 묶음(도): " + ", ".join(f"{b}: {len(groups[b])}자리 → 대표 {reps[b]}" for b in sorted(groups)))
+            if a.bins:
+                reps = {b: r for b, r in reps.items() if b in a.bins}
+            print("기울기 묶음(도): " + ", ".join(f"{b}: {len(groups[b])}자리 → 대표 {reps[b]}" for b in sorted(reps)))
             missing = [r for r in reps.values() if HS.HoverServo.empty_image(r) is None]
             if missing:
                 raise SystemExit(f"빈 자리 사진이 없는 대표 자리: {missing} → 먼저 empty")
@@ -128,12 +149,14 @@ def main() -> None:
                     for sgn in (+1, -1):
                         run.set_offset(r, tuple(A[:, k] * 0.01 * sgn))
                         time.sleep(0.6)
-                        p, _ = piece_centroid(grab_median(wrist), empty)
+                        p, _ = piece_centroid(grab_median(wrist), empty, near=p0)
                         pts.append(p)
                     cols.append(None if any(p is None for p in pts) else (pts[0] - pts[1]) / 0.02)
                 run.set_offset(r, (0.0, 0.0))
                 if any(c is None for c in cols):
                     print(f"  {b}도 {r}: 손을 옮긴 뒤 폰을 놓침, 건너뜀")
+                elif j_ok(np.array(cols).T):
+                    print(f"  {b}도 {r}: 측정값이 이상함({j_ok(np.array(cols).T)}) → 저장 안 함, 다시: --bins {b}")
                 else:
                     J = np.array(cols).T
                     servo.cal["bins"][b] = {"p_star": p0.tolist(), "J": J.tolist(), "square": r, "area": area}

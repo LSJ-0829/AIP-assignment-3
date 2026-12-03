@@ -128,11 +128,7 @@ class HoverServo:
         bins = self.cal.get("bins", {})
         if not bins:
             return None
-        b = pitch_bin(rot)
-        if b in bins:
-            return bins[b]
-        k = min(bins, key=lambda x: abs(int(x) - int(b)))
-        return bins[k] if abs(int(k) - int(b)) <= 10 else None
+        return bins.get(pitch_bin(rot))  # 다른 기울기 값은 빌려 쓰지 않음(p_star가 수십 px 다름)
 
     @staticmethod
     def empty_image(name: str) -> np.ndarray | None:
