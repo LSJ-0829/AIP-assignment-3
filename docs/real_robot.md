@@ -13,7 +13,7 @@
   판 밖 자리(보관·인계)는 카메라 자세(solvePnP)로 3D 원기둥을 투영해 **빈 자리 사진과 비교**.
 - 태스크(`chessbot/real_tasks.py`, 실행 `scripts/chess_tidy.py`):
   - 1 sort: 플레이어가 잡힌 말을 인계 자리(흰 상자 위)에 놓으면 색에 맞게 sw/sb 다음 빈 자리로.
-  - 2 clear: 판 위 모든 말을 색에 맞게 sw/sb로. 판이 다 비면 빈 판 사진을 새로 찍음.
+  - 2 clear: 판 위 모든 말을 색에 맞게 sw/sb로.
   - 3 setup: 보관 줄의 말을 인계 자리에 세워 높이로 종류를 판별(`config/piece_kinds.json`) → 시작 칸으로.
   - 옮길 때마다 사진으로 놓였는지 확인, 못 집었으면 2번까지 다시.
 
@@ -61,9 +61,10 @@ Windows 쪽:
    팔로워/리더 구분: 팔로워 모터의 Homing_Offset이 `calibration/follower.json`과 같음.
 3. 카메라는 Windows Python으로 서버를 띄움(WSL에서 USB 카메라를 직접 못 씀). Windows에 `pip install opencv-python numpy`:
    ```
-   python scripts/windows_camera_server.py --index 2 --port 8765            # 삼각대(C270)
+   python scripts/windows_camera_server.py --index 2 --port 8765            # 삼각대(C270), 먼저 띄움
    python scripts/windows_camera_server.py --backend msmf --index 2 --port 8766   # 손목(지금 태스크에선 안 씀)
    ```
+   (이 노트북 2026-12-03: 0·1번은 노트북 내장 카메라, 손목은 DirectShow로 열면 삼각대와 충돌해 MSMF로.)
    카메라 번호는 컴퓨터마다 다름: `http://127.0.0.1:8765/frame.png`를 열어 판이 보이는지 확인.
    WSL이 mirrored 네트워크가 아니면 `config/real_config.json`의 `tripod_url`을 Windows 주소로.
 
@@ -87,13 +88,15 @@ python scripts/chess_tidy.py
 1. 판·보관 종이 띠·인계 상자 배치(로봇 왼쪽 = a파일 쪽 = 주황 sb, 오른쪽 = 흰 sw, 인계는 로봇 오른쪽 앞 상자 위).
    보관 자리 번호: 카메라 쪽 끝 줄부터 `0` = 안쪽(판 쪽), `1` = 바깥쪽, `2`,`3` = 다음 줄 ... 로봇 쪽으로.
 2. `teach_teleop.py` 로 97개 자세 기록.
-3. 판 위·보관·인계 자리를 모두 비우고 `chess_tidy.py` 에서 `e` (빈 자리 사진). 판이 비어 있으면 빈 판 사진은
-   태스크 2가 끝날 때도 자동으로 새로 찍힘. 사람 팔·그림자가 화면에 없게.
+3. 판 위·보관·인계 자리를 모두 비우고 `chess_tidy.py` 에서 `e` (빈 자리 사진) → '판이 비어 있으면 y'에 `y`
+   (빈 판 사진). 눈으로 판이 빈 것을 확인할 것: 인식이 놓친 말이 있으면 그 말이 계속 안 보이게 됨. 사람 팔·그림자가 화면에 없게.
 4. 태스크 3을 쓸 종류마다 인계 자리에 세우고 `c P`, `c R` ... (색마다 따로, 1~2번씩).
 
 ## 6. 알려진 문제 (2026-12-03 기준)
 
 - 집기 실패가 가끔(특히 일부 칸): 놓은 뒤 사진 확인으로 다시 시도함. 그리퍼 값으로는 쥐었는지 알 수 없음.
 - 사람 팔·그림자가 화면에 있으면 흰 말 칸을 한 칸 틀리게 볼 수 있음 → 사진 찍을 때 손을 치울 것.
+- 로봇 가까운 밝은 칸 위 흰 폰을 못 보는 경우가 있음(2026-12-03 태스크 2에서 e2 흰 폰을 놓치고 '성공' 판정):
+  태스크 2 뒤 판을 눈으로 확인. 삼각대가 빈 자리 사진 때보다 3 px 넘게 밀리면 log에 경고가 남음 → `e`로 다시 찍기.
 - 보관 자리 확인은 옆 자리 말을 잡을 수 있음(검색 범위 ±8 mm, 투영 보정 −11 mm). 실패 시 log.json의 `dst_seen` 확인.
 - 종류 판별은 높이·폭만 씀: 비슷한 높이(나이트·비숍)는 헷갈릴 수 있음.

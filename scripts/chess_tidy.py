@@ -14,6 +14,7 @@
     c R    종류 보정: 인계 자리에 그 종류 말(K Q R B N P)을 세워 두고 입력(태스크 3 전에 종류마다 1~2번)
     s      보관 줄 기록 보기 / 's empty' = 모두 비었다고 기록(손으로 치운 뒤)
     e      빈 자리 기준 사진 다시 찍기(보관·인계 자리를 모두 비우고; 삼각대를 옮겼을 때)
+           판도 비어 있으면 '빈 판이 맞습니까(y)'에 y → 빈 판 사진도 새로 저장(흰 말 받침 찾기용)
 
 입력을 계속 기다립니다. 끄기: 입력 대기 중 Ctrl+C (대기 자세로 돌아간 뒤 종료).
 동작 중 Ctrl+C: 그 태스크만 멈추고(말을 들고 있으면 들어 올린 채) 대기 자세로 돌아와 다시 입력을 기다립니다.
@@ -151,8 +152,15 @@ def main() -> None:
                 elif name == "look":
                     look(tasks, data)
                 elif name == "empty":
-                    tasks.save_empty()
+                    v = tasks.save_empty()
                     print(f"  빈 자리 기준 사진 저장: {T.EMPTY_FILE}")
+                    seen = v.on_board()
+                    ans = input(f"  판 위 인식: {seen or '없음'}. 판이 정말 비어 있으면 y → 빈 판 사진도 저장 > ").strip().lower()
+                    if ans == "y" and not seen:
+                        tasks.save_board_empty(v)
+                        print(f"  빈 판 사진 저장: {T.BOARD_EMPTY_FILE}")
+                    elif ans == "y":
+                        print("  인식에 말이 보여 빈 판 사진은 저장하지 않았습니다(판을 비우고 다시 'e')")
                     look(tasks, data)
                 elif name == "calibrate":
                     if not rest or rest[0].upper() not in T.KINDS:

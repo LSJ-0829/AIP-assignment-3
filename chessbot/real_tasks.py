@@ -342,8 +342,8 @@ class RealTasks:
             results.append({"src": sq, "color": color, "dst": dst, "ok": ok})
         v1 = self.snap("end")
         left = v1.on_board()
-        if not left:
-            self.save_board_empty(v1)
+        # 빈 판 사진은 자동으로 찍지 않음: 인식이 못 본 말(밝은 칸 위 흰 폰)이 남아 있어도 '빈 판'으로 저장돼
+        # 그 말이 이후 계속 안 보이게 됨(2026-12-03 e2 흰 폰). 판이 빈 것을 사람이 확인하고 chess_tidy 'e'로 찍음.
         kept = all(self.state[c][i] == before[c][i] for c in ("w", "b") for i in range(N_SLOTS) if before[c][i])
         ok_all = not left and all(r["ok"] for r in results) and kept
         summary = {"task": "clear", "success": ok_all, "pieces": len(pieces), "moved_ok": sum(r["ok"] for r in results),
