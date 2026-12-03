@@ -43,7 +43,11 @@ NAMES = list(BODY) + ["gripper"]
 
 def connect_bus(cfg: RealConfig):
     # scripts/teach_corners.py 와 같은 연결 방식(실물에서 확인됨)
-    from lerobot.motors import Motor, MotorCalibration, MotorNormMode, SerialMotorsBus
+    from lerobot.motors import Motor, MotorCalibration, MotorNormMode
+    try:
+        from lerobot.motors import SerialMotorsBus  # lerobot 0.7.1
+    except ImportError:  # 0.6.x: SerialMotorsBus는 추상 클래스라 Feetech 버스를 씀
+        from lerobot.motors.feetech import FeetechMotorsBus as SerialMotorsBus
     cal = json.loads(Path(cfg.calibration).read_text())
     motors = {n: Motor(i + 1, "sts3215", MotorNormMode.RANGE_0_100 if n == "gripper" else MotorNormMode.DEGREES)
               for i, n in enumerate(NAMES)}
