@@ -5,6 +5,7 @@
     python scripts/strip_goto.py sw0 --dz 0.0     # 집는 높이까지(말 없는 칸에서만)
     python scripts/strip_goto.py sw0 --forward 5  # sw0 계산 위치를 앞(8랭크·삼각대 쪽)으로 5 mm 더 보정해 저장하고 가 봄
     python scripts/strip_goto.py sw0 --right -2   # 오른쪽(h파일 쪽) / 음수 = a파일 쪽. 보정은 config/strip_slot_adjust.json에 누적
+    python scripts/strip_goto.py sw14 --up 2 --dz 0   # 그 칸 집기·놓기 높이 +2 mm(누적), 집는 높이까지 내려가 봄
     python scripts/strip_goto.py sb3 sb8 --star --src d4  # 목표 위치 재기: d4 폰을 로봇이 계산한 칸에 놓고 들어 올려 봄
     python scripts/strip_goto.py sw3 --align place   # 3단계: 손목으로 파란 칸 가운데에 맞춘 뒤 내려가 봄(빈 칸)
     python scripts/strip_goto.py sw3 --align pick    #        말 가운데에 맞춘 뒤 내려가 봄(말 있는 칸, 쥐지 않음)
@@ -38,7 +39,7 @@ def set_slot(run, name: str, res: dict, data: dict) -> tuple[str, tuple[float, f
     """run의 수평 오프셋·높이 보정을 그 계산 칸에 맞춰 두고 (출발점, dxy, 목표 xy) 반환. 높이는 보관 칸 공통(S.storage_z)."""
     base, dxy, target = slot_target(name, res, data)
     run.dxy = dxy
-    run.zoff = S.storage_z(run.pl, target) - float(run.pl.tip(base)[0][2])
+    run.zoff = S.storage_z(run.pl, target, name) - float(run.pl.tip(base)[0][2])
     return base, dxy, target
 
 
@@ -96,12 +97,20 @@ def main() -> None:
     ap.add_argument("--dz", type=float, default=0.01, help="기록 높이(집는 높이) 위로 이만큼까지 내려감(m)")
     ap.add_argument("--forward", type=float, default=0.0, help="mm, 앞(8랭크·삼각대 쪽) 보정을 더함")
     ap.add_argument("--right", type=float, default=0.0, help="mm, 오른쪽(h파일 쪽) 보정을 더함")
+    ap.add_argument("--up", type=float, default=0.0, help="mm, 그 칸 집기·놓기 높이를 위(+)/아래(-)로 보정(누적)")
     ap.add_argument("--align", choices=("place", "pick"), default=None, help="손목으로 칸(place)·말(pick) 가운데에 맞춤")
     ap.add_argument("--view", action="store_true", help="칸 위에서 손목 사진만 찍고 칸·말 분석 그림 저장(맞추거나 내려가지 않음)")
     ap.add_argument("--star", action="store_true",
                     help="--src 폰을 계산한 칸에 놓고 들어 올려 '가운데 말이 보이는 곳'(p_star)을 그 출발점 자세 값으로 저장")
     ap.add_argument("--src", default="d4")
     a = ap.parse_args()
+    if a.up:
+        adj = S.load_adjust()
+        zmm = adj.setdefault("_z_mm", {})
+        for name in a.slots:
+            zmm[name] = round(zmm.get(name, 0.0) + a.up, 1)
+            print(f"{name} 높이 보정: {zmm[name]:+.1f} mm")
+        S.save_adjust(adj)
     if a.forward or a.right:
         adj = S.load_adjust()
         for name in a.slots:

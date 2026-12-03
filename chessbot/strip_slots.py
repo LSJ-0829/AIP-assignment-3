@@ -51,15 +51,16 @@ def model_z_slope(pl) -> tuple[float, float]:
     return _Z_SLOPE
 
 
-def storage_z(pl, xy=None) -> float:
-    """보관 칸 집기·놓기 손끝 모델 높이(m) at 로봇 xy. 기준: 사용자가 좋다고 한 sw0(모델 z 39.8 mm, 그때 위치 _z_anchor_xy)에서
-    판 기울기(model_z_slope)만큼 바뀜 → 실제로는 모든 칸이 같은 높이. config/strip_slot_adjust.json "_z_m"·"_z_anchor_xy"."""
+def storage_z(pl, xy=None, name: str | None = None) -> float:
+    """보관 칸 집기·놓기 손끝 모델 높이(m). 기본은 평평(사용자가 좋다고 한 sw0의 모델 z 39.8 mm) + 칸별 높이 보정(_z_mm).
+    2026-12-04: 판 64칸 기울기(1 cm당 +1.1 mm)를 보관 칸에 적용했더니 sw14가 18 mm 낮아져 놓을 때 폰이 쓰러짐.
+    보관 32칸(책상 높이에서 직접 가르침)은 기울기가 거의 0이라 평평하게. "_z_anchor_xy"가 있을 때만 기울기를 씀(지금은 지움)."""
     adj = load_adjust()
     if "_z_m" not in adj:
         adj["_z_m"] = round(float(pl.tip("sw1")[0][2]), 4)
         adj["_z_note"] = "sw0(출발점 sw1 자세 높이)에서 사용자가 좋다고 한 높이"
         save_adjust(adj)
-    z0 = float(adj["_z_m"])
+    z0 = float(adj["_z_m"]) + float(adj.get("_z_mm", {}).get(name, 0.0)) / 1000 if name else float(adj["_z_m"])
     if xy is None or "_z_anchor_xy" not in adj:
         return z0
     sx, sy = model_z_slope(pl)
