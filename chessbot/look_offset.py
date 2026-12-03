@@ -85,3 +85,52 @@ class LookLocator:
             dxy = self.uv_to_xy_offset(d_uv)
             out[sq] = {"uv": b, "d_uv": d_uv, "dxy": dxy, "ok": bool(np.linalg.norm(dxy) <= MAX_OFFSET)}
         return out
+
+    MIN_BLOB_PX = 500  # 이보다 작은 덩어리는 잡음(2026-12-04: 폰 800~1000 px, 그림자·반사 166~388 px)
+    SAT_ORANGE = 100
+
+    def find_pieces(self, rgb: np.ndarray) -> dict[str, dict]:
+        """칸 가운데를 보지 않고, 바뀐 덩어리마다 받침 위치를 추정해 그 받침이 놓인 칸을 기물 칸으로.
+        칸 가운데서 벗어나 놓인 말도 잡힘(2026-12-04 b2 주황 폰이 8 mm 비껴 있어 칸 가운데 원의 14%만 덮어 놓침)."""
+        import cv2
+        M, ecc = AL.homography(rgb, self.empty)
+        al, valid = AL.warp_cur_to_ref(rgb, M, self.empty.shape)
+        mask = HS._changed(al, self.empty) * valid
+        inside = (self.uv[..., 0] > -0.4) & (self.uv[..., 0] < 8.4) & (self.uv[..., 1] > -0.4) & (self.uv[..., 1] < 8.4)
+        mask = mask * inside.astype(np.uint8)
+        sat = cv2.cvtColor(cv2.GaussianBlur(al, (5, 5), 0), cv2.COLOR_RGB2HSV)[..., 1]
+        n, lab, st, _ = cv2.connectedComponentsWithStats(mask, 8)
+        out: dict[str, dict] = {}
+        for k in range(1, n):
+            if st[k, cv2.CC_STAT_AREA] < self.MIN_BLOB_PX:
+                continue
+            sel = lab == k
+            pts = self.uv[sel]
+            b = self._base_from_pts(pts)
+            f, r = int(np.floor(b[0])), int(np.floor(b[1]))
+            if not (0 <= f <= 7 and 0 <= r <= 7):
+                continue
+            sq = "abcdefgh"[f] + str(r + 1)
+            d_uv = b - np.array([f + 0.5, r + 0.5])
+            dxy = self.uv_to_xy_offset(d_uv)
+            color = "b" if float(np.mean(sat[sel] > self.SAT_ORANGE)) > 0.25 else "w"
+            area = int(st[k, cv2.CC_STAT_AREA])
+            if sq not in out or area > out[sq]["area"]:
+                out[sq] = {"uv": b, "d_uv": d_uv, "dxy": dxy, "ok": bool(np.linalg.norm(dxy) <= MAX_OFFSET),
+                           "color": color, "area": area}
+        self.last_mask, self.last_aligned, self.last_ecc = mask, al, ecc
+        return out
+
+    def _base_from_pts(self, pts: np.ndarray) -> np.ndarray:
+        c = pts.mean(0)
+        d = c - self.nadir_uv
+        dist = float(np.linalg.norm(d))
+        if dist < NEAR_NADIR_SQ:
+            return c
+        u = d / dist
+        v = np.array([-u[1], u[0]])
+        t = (pts - self.nadir_uv) @ u
+        s = (pts - self.nadir_uv) @ v
+        t_near = float(np.percentile(t, 3))
+        base = t < t_near + 2 * BASE_R_SQ
+        return self.nadir_uv + u * (t_near + BASE_R_SQ) + v * float(np.median(s[base]))

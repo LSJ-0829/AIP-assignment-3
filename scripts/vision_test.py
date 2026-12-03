@@ -80,7 +80,10 @@ def main() -> None:
     from chessbot.real_io import real_look_deg
     from chessbot.taught import load_taught
     loc = LookLocator(wb, wemp, load_taught(), real_look_deg())
-    offs = loc.locate(w, list(wr))
+    offs = loc.find_pieces(w)  # 덩어리마다 받침 → 칸(칸 가운데서 벗어난 말도)
+    print("손목(받침 기준):", {k: v["color"] for k, v in sorted(offs.items(), key=lambda kv: (kv[0][1], kv[0][0]))} or "없음")
+    for sq, o in offs.items():
+        wr.setdefault(sq, o["color"])
     for sq in sorted(offs, key=lambda s: (s[1], s[0])):
         o = offs[sq]
         d_mm = o["d_uv"] * np.array([27.0, 25.0])  # 칸 폭(파일 27 mm, 랭크 25 mm)

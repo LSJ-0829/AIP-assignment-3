@@ -223,8 +223,13 @@ class RealTasks:
             return pieces
         wp, wfg = WB.detect(w, self.wrist_board, self.wrist_empty)
         if self.look_locator is not None:
-            # 방법 A: 받침이 칸 가운데서 벗어난 만큼을 재 두고 집을 때 그만큼 옮김(chessbot.look_offset)
-            self.look_offsets = {sq: o for sq, o in self.look_locator.locate(w, [p.square for p in wp]).items() if o["ok"]}
+            # 방법 A: 덩어리마다 받침 위치 → 그 칸(칸 가운데서 벗어난 말도 잡힘), 집을 때 벗어난 만큼 옮김
+            found = self.look_locator.find_pieces(w)
+            self.look_offsets = {sq: o for sq, o in found.items() if o["ok"]}
+            have = {p.square for p in wp}
+            for sq, o in found.items():
+                if sq not in have:
+                    wp.append(WB.WristPiece(sq, o["color"], np.asarray(o["uv"], float), o["area"], 0.0))
         tri = {p.square: p.color for p in pieces}
         wr = {p.square: p.color for p in wp}
         if stem is not None:
