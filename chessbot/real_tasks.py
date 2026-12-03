@@ -353,7 +353,7 @@ class RealTasks:
         return summary
 
     # ================================================================== 태스크 2: clear
-    def task_clear(self, wait_enter: bool = True, from_zero: bool = False) -> dict:
+    def task_clear(self, wait_enter: bool = True, from_zero: bool = False, max_rounds: int = 6) -> dict:
         """from_zero: 보관 줄을 사람이 비웠다고 보고 기록을 지운 뒤 색마다 0번부터 15번까지 차례로 놓음."""
         if wait_enter:
             input("\n'게임 끝' 입력: Enter를 누르면 판 정리를 시작합니다 ")
@@ -364,30 +364,45 @@ class RealTasks:
         v0 = self.snap("start")
         before = {c: list(self.state[c]) for c in ("w", "b")}
         pieces = v0.on_board()
-        self.log.add(step="clear", board=pieces)
-        # 로봇에서 가까운 줄(랭크 작은 쪽)부터: 팔이 다른 기물 위로 덜 지나감
-        todo = sorted(pieces.items(), key=lambda kv: (int(kv[0][1]), kv[0][0]))
         results = []
-        for sq, color in todo:
-            if self.stop_requested():
+        failed: set[str] = set()  # 옮기다 실패한 칸: 다음 번 사진에서 또 보여도 다시 하지 않음(같은 실패 반복 방지)
+        full = False
+        # 한 줄로 선 말은 삼각대에서 겹쳐 하나로 보임(2026-12-03 a1~a4 흰 말 4개 → a1 하나).
+        # 그래서 보인 말을 다 치운 뒤 다시 찍고, 새로 보이는 말이 없을 때까지 되풀이
+        v = v0
+        for rnd in range(max_rounds):
+            seen = {sq: c for sq, c in v.on_board().items() if sq not in failed}
+            self.log.add(step="clear", round=rnd, board=seen)
+            if not seen:
                 break
-            k = next_free(self.state, color, fill_gaps=True)
-            if k is None:
-                self.log.add(step="clear", error=f"{color} 보관 줄이 가득 참")
+            # 로봇에서 가까운 줄(랭크 작은 쪽)부터: 팔이 다른 기물 위로 덜 지나감
+            todo = sorted(seen.items(), key=lambda kv: (int(kv[0][1]), kv[0][0]))
+            for sq, color in todo:
+                if self.stop_requested():
+                    break
+                k = next_free(self.state, color, fill_gaps=True)
+                if k is None:
+                    self.log.add(step="clear", error=f"{color} 보관 줄이 가득 참")
+                    full = True
+                    break
+                dst = STORAGE[color][k]
+                ok = self.move_checked(sq, dst, f"clear_{sq}")
+                if ok:
+                    self.state[color][k] = "?"
+                    save_state(self.state)
+                else:
+                    failed.add(sq)
+                results.append({"src": sq, "color": color, "dst": dst, "ok": ok, "round": rnd})
+            if full or self.stop_requested():
                 break
-            dst = STORAGE[color][k]
-            ok = self.move_checked(sq, dst, f"clear_{sq}")
-            if ok:
-                self.state[color][k] = "?"
-                save_state(self.state)
-            results.append({"src": sq, "color": color, "dst": dst, "ok": ok})
+            v = self.snap(f"round{rnd + 1}")
         v1 = self.snap("end")
         left = v1.on_board()
         # 빈 판 사진은 자동으로 찍지 않음: 인식이 못 본 말(밝은 칸 위 흰 폰)이 남아 있어도 '빈 판'으로 저장돼
         # 그 말이 이후 계속 안 보이게 됨(2026-12-03 e2 흰 폰). 판이 빈 것을 사람이 확인하고 chess_tidy 'e'로 찍음.
         kept = all(self.state[c][i] == before[c][i] for c in ("w", "b") for i in range(N_SLOTS) if before[c][i])
         ok_all = not left and all(r["ok"] for r in results) and kept
-        summary = {"task": "clear", "success": ok_all, "pieces": len(pieces), "moved_ok": sum(r["ok"] for r in results),
+        summary = {"task": "clear", "success": ok_all, "pieces": len(results), "moved_ok": sum(r["ok"] for r in results),
                    "board_left": left, "storage_kept": kept, "results": results}
         self.log.save(summary=summary)
         return summary
