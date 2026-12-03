@@ -51,6 +51,7 @@ def main() -> None:
     ap.add_argument("--forward", type=float, default=0.0, help="mm, 앞(8랭크·삼각대 쪽) 보정을 더함")
     ap.add_argument("--right", type=float, default=0.0, help="mm, 오른쪽(h파일 쪽) 보정을 더함")
     ap.add_argument("--align", choices=("place", "pick"), default=None, help="손목으로 칸(place)·말(pick) 가운데에 맞춤")
+    ap.add_argument("--view", action="store_true", help="칸 위에서 손목 사진만 찍고 칸·말 분석 그림 저장(맞추거나 내려가지 않음)")
     a = ap.parse_args()
     if a.forward or a.right:
         adj = S.load_adjust()
@@ -62,10 +63,10 @@ def main() -> None:
     cfg = RealConfig.load()
     data = load_taught()
     tri = RemoteCamera(cfg.tripod_url)
-    wrist = RemoteCamera(cfg.wrist_url) if a.align else None
+    wrist = RemoteCamera(cfg.wrist_url) if (a.align or a.view) else None
     robot = RealRobot(cfg)
     servo = None
-    if a.align:
+    if a.align or a.view:
         from chessbot.hover_servo import HoverServo
         servo = HoverServo.load()
     run = Runner(robot, TaughtPlanner(data, robot.adapter, cfg.joint_offsets_deg),
@@ -92,6 +93,16 @@ def main() -> None:
                 continue
             run.go_hover(base)
             run.grip(run.a.open, 0.4)
+            if a.view:
+                from chessbot import strip_servo as SS
+                c, how = SS.cal_for(servo, run, base)
+                if c is None:
+                    print(f"  {name}: 목표 위치 보정 없음({how})")
+                    continue
+                _, res = SS.look(run, base, wrist, c, f"view_{name}")
+                print(f"  {name}: 칸 덩어리 {len(res['cells'])}개, 말 덩어리 {len(res['pieces'])}개 "
+                      f"→ {SS.DEBUG_DIR / ('strip_view_' + name + '.png')}")
+                continue
             if a.align:
                 from chessbot import strip_servo as SS
                 if a.align == "place":
