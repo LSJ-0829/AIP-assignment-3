@@ -55,7 +55,7 @@ def _png_b64(rgb: np.ndarray) -> str:
 
 
 def classify(images: list[np.ndarray], labels: list[str] | None = None, extra: str = "",
-             client=None) -> KindGuess:
+             client=None, allow_none: bool = False) -> KindGuess:
     """images: RGB 사진(말이 가운데 오게 자른 것) 1~3장. labels: 사진마다 설명(예: 'side view from tripod')."""
     import anthropic
     client = client or anthropic.Anthropic()
@@ -64,13 +64,20 @@ def classify(images: list[np.ndarray], labels: list[str] | None = None, extra: s
         if labels:
             content.append({"type": "text", "text": f"Photo {i + 1}: {labels[i]}"})
         content.append({"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": _png_b64(img)}})
+    schema = SCHEMA
+    if allow_none:  # 자리가 비었을 수도 있을 때(보관 줄 훑기): 종류에 "none"
+        schema = json.loads(json.dumps(SCHEMA))
+        schema["properties"]["kind"]["enum"] = list(KIND_NAMES) + ["none"]
+        schema["properties"]["color"]["enum"] = ["w", "b", "none"]
+        extra = extra + ("\nThe spot may be EMPTY: if no piece stands at the center, "
+                         "answer kind \"none\" and color \"none\".")
     content.append({"type": "text", "text": PROMPT.format(extra=extra)})
     resp = client.beta.messages.create(
         model=MODEL,
         max_tokens=4000,
         betas=["server-side-fallback-2026-06-01"],
         fallbacks=[{"model": "claude-opus-4-8"}],  # 정책 거절 시 같은 요청을 다른 모델로(분류라 드묾)
-        output_config={"effort": "low", "format": {"type": "json_schema", "schema": SCHEMA}},
+        output_config={"effort": "low", "format": {"type": "json_schema", "schema": schema}},
         messages=[{"role": "user", "content": content}],
     )
     if resp.stop_reason == "refusal":
