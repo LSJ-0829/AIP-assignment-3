@@ -114,7 +114,13 @@ def star_slots(run, wrist, servo, res, data, slots, src, tasks=None) -> dict:
                 # 격자 열 u: 0 = 판 쪽 → +u = 바깥쪽, 행 v: + = 로봇 쪽
                 print(f"  {name}: 삼각대로 본 놓인 자리 = 칸 가운데에서 바깥쪽 {d[0]:+.1f} mm, 로봇 쪽 {d[1]:+.1f} mm")
                 placed_err[name] = d.tolist()
-        run.preset[base] = dxy  # 놓은 그 자리(계산 위치)에서 다시 집기(zoff는 그대로)
+        # 다시 집기 전에 손목으로 말 가운데에 맞춤(2026-12-04: 놓인 말이 칸 가운데서 조금만 벗어나도 집게가 머리를 쳐 밀어냄).
+        # 방금 잰 p_star를 씀 → 실제 태스크에서 보관 칸 말을 집는 동작과 같음
+        run.dxy = dxy
+        run.go_hover(base)
+        run.grip(run.a.open, 0.4)
+        aligned = SS.align(run, base, wrist, servo, "pick", tag=name)
+        run.preset[base] = aligned  # 맞춘 자리에서 집기(zoff는 그대로)
         g = run.pick(base)
         cur = name
         if g < 1.05:
