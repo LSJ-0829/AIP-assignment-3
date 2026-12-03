@@ -395,7 +395,19 @@ class RealTasks:
             self.log.add(step="storage", warn="파란 보관 띠 두 개를 못 찾음 → 가르친 보관 자세로")
             return False
         self.strip_res = res
-        self.log.add(step="storage", note="파란 띠 칸 좌표 계산")
+        # 팔이 닿지 않는 칸(IK 수직 경로 오차 5 mm 넘음, 2026-12-04 sb0)은 X(차 있음 취급)로 두어 건너뜀
+        unreach = []
+        for c in ("w", "b"):
+            for k, name in enumerate(STORAGE[c]):
+                base, dxy, target = S.slot_target(name, res, self.data)
+                zoff = S.storage_z(self.run.pl, target, name) - float(self.run.pl.tip(base)[0][2])
+                _, worst = self.run.pl.vertical_path(base, 0.0, self.run.lift_of(base), step=0.004, dxy=dxy,
+                                                     grasp_dz=zoff)
+                if worst > 0.005 and self.state[c][k] is None:
+                    self.state[c][k] = "X"
+                    unreach.append(name)
+        save_state(self.state)
+        self.log.add(step="storage", note="파란 띠 칸 좌표 계산", unreachable=unreach)
         return True
 
     def _strip(self, name: str) -> bool:
