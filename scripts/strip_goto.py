@@ -3,6 +3,8 @@
     python scripts/strip_goto.py sw0              # 대기 자세에서 삼각대로 띠를 보고 sw0 칸 위로
     python scripts/strip_goto.py sw0 sw7 sb3      # 여러 칸 차례로
     python scripts/strip_goto.py sw0 --dz 0.0     # 집는 높이까지(말 없는 칸에서만)
+    python scripts/strip_goto.py sw0 --forward 5  # sw0 계산 위치를 앞(8랭크·삼각대 쪽)으로 5 mm 더 보정해 저장하고 가 봄
+    python scripts/strip_goto.py sw0 --right -2   # 오른쪽(h파일 쪽) / 음수 = a파일 쪽. 보정은 config/strip_slot_adjust.json에 누적
 가르친 자세 중 계산 위치에 가장 가까운 판 밖 자리(보관·인계)를 출발점으로, 손 방향은 그대로 두고 위치만 옮김.
 """
 
@@ -43,7 +45,16 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("slots", nargs="+")
     ap.add_argument("--dz", type=float, default=0.01, help="기록 높이(집는 높이) 위로 이만큼까지 내려감(m)")
+    ap.add_argument("--forward", type=float, default=0.0, help="mm, 앞(8랭크·삼각대 쪽) 보정을 더함")
+    ap.add_argument("--right", type=float, default=0.0, help="mm, 오른쪽(h파일 쪽) 보정을 더함")
     a = ap.parse_args()
+    if a.forward or a.right:
+        adj = S.load_adjust()
+        for name in a.slots:
+            r0, f0 = adj.get(name, [0.0, 0.0])
+            adj[name] = [round(r0 + a.right, 1), round(f0 + a.forward, 1)]
+            print(f"{name} 보정(오른쪽, 앞) mm: {adj[name]}")
+        S.save_adjust(adj)
     cfg = RealConfig.load()
     data = load_taught()
     tri = RemoteCamera(cfg.tripod_url)

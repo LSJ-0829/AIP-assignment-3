@@ -12,7 +12,9 @@
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
+from pathlib import Path
 
 import cv2
 import numpy as np
@@ -20,6 +22,22 @@ import numpy as np
 from chessbot import board_vision as V
 
 ROWS, COLS = 8, 2
+ADJUST_FILE = Path(__file__).resolve().parents[1] / "config" / "strip_slot_adjust.json"  # 칸별 수동 보정(mm, 판 방향)
+
+
+def load_adjust() -> dict:
+    if ADJUST_FILE.exists():
+        return json.loads(ADJUST_FILE.read_text(encoding="utf-8"))
+    return {}
+
+
+def save_adjust(d: dict) -> None:
+    ADJUST_FILE.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+def board_dirs(M: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """로봇 xy에서 판 방향 단위벡터(오른쪽 = a→h 파일, 앞 = 1→8 랭크)."""
+    return M[0] / np.linalg.norm(M[0]), M[1] / np.linalg.norm(M[1])
 BOARD_THICK = 0.025  # m, chessbot.taught.BOARD_H와 같음
 
 
@@ -104,6 +122,7 @@ def compute_slots(rgb: np.ndarray, bv: V.BoardView, M: np.ndarray, taught_px: di
     """{'w': [16개 {'px', 'board', 'robot'}], 'b': [...]} 와 띠 목록. taught_px: 가르친 sw0·sb0의 사진 좌표(색 정하기용)."""
     pose = V.camera_pose(bv)
     spot_bias = np.asarray(spot_bias, float)
+    adjust = load_adjust()
     strips = find_strips(rgb, bv)
     if len(strips) < 2:
         return {"strips": strips}
@@ -118,6 +137,11 @@ def compute_slots(rgb: np.ndarray, bv: V.BoardView, M: np.ndarray, taught_px: di
             pb = pixel_to_table(pose, px)
             # 판 밖 치우침 보정: 가르친 손끝→판 좌표 1차식이 카메라와 파일 방향으로 약 1 cm 어긋남(real_tasks.SPOT_BIAS,
             # 2026-12-04 두 띠 모두 y가 +15 mm 안팎으로 같은 쪽에 치우쳐 나옴 → 띠가 아니라 식의 치우침)
-            cells.append({"px": px, "board": pb, "robot": board_m_to_robot(pb - spot_bias, M)})
+            robot = board_m_to_robot(pb - spot_bias, M)
+            name = ("sw" if col == "w" else "sb") + str(idx)
+            if name in adjust:  # 사람이 보고 맞춘 칸별 보정(mm, 오른쪽·앞)
+                u_r, u_f = board_dirs(M)
+                robot = robot + (adjust[name][0] * u_r + adjust[name][1] * u_f) / 1000
+            cells.append({"px": px, "board": pb, "robot": robot})
         res[col] = cells
     return res
