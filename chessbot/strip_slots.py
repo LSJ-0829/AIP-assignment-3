@@ -35,6 +35,19 @@ def save_adjust(d: dict) -> None:
     ADJUST_FILE.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
+def storage_z(pl, ref: str = "sw1") -> float:
+    """보관 칸 집기·놓기 손끝 높이(로봇 z, m). 2026-12-04 사용자: sw0(출발점 sw1 자세 높이)가 좋으니 sw·sb 모두 이 높이로
+    고정(sw14 등은 가르친 높이가 덜 내려감). config/strip_slot_adjust.json의 "_z_m"이 있으면 그 값."""
+    adj = load_adjust()
+    if "_z_m" in adj:
+        return float(adj["_z_m"])
+    z = float(pl.tip(ref)[0][2])
+    adj["_z_m"] = round(z, 4)
+    adj["_z_note"] = f"{ref} 가르친 손끝 높이(sw0 계산 칸의 출발점), sw·sb 집기·놓기 공통"
+    save_adjust(adj)
+    return z
+
+
 def board_dirs(M: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """로봇 xy에서 판 방향 단위벡터(오른쪽 = a→h 파일, 앞 = 1→8 랭크)."""
     return M[0] / np.linalg.norm(M[0]), M[1] / np.linalg.norm(M[1])
@@ -139,7 +152,7 @@ def compute_slots(rgb: np.ndarray, bv: V.BoardView, M: np.ndarray, taught_px: di
             # 2026-12-04 두 띠 모두 y가 +15 mm 안팎으로 같은 쪽에 치우쳐 나옴 → 띠가 아니라 식의 치우침)
             robot = board_m_to_robot(pb - spot_bias, M)
             name = ("sw" if col == "w" else "sb") + str(idx)
-            if name in adjust:  # 사람이 보고 맞춘 칸별 보정(mm, 오른쪽·앞)
+            if isinstance(adjust.get(name), list):  # 사람이 보고 맞춘 칸별 보정(mm, 오른쪽·앞)
                 u_r, u_f = board_dirs(M)
                 robot = robot + (adjust[name][0] * u_r + adjust[name][1] * u_f) / 1000
             cells.append({"px": px, "board": pb, "robot": robot})

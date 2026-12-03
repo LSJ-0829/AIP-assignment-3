@@ -50,6 +50,7 @@ class Runner:
         self.servo = None
         self.wrist = None
         self.dxy = (0.0, 0.0)  # 지금 자리에서 기록 자세로부터 수평으로 옮긴 양(월드 m)
+        self.zoff = 0.0  # 지금 자리에서 기록 자세보다 집기·놓기 높이를 이만큼 위로(m). 보관 칸 높이 고정용(strip_slots)
         self.last_offset = (0.0, 0.0)
         self.preset: dict[str, tuple[float, float]] = {}  # 대기 자세 사진으로 미리 잰 오프셋(chessbot.look_offset, 방법 A)
 
@@ -105,7 +106,8 @@ class Runner:
 
     def vertical(self, sq: str, dz_from: float, dz_to: float) -> None:
         step = self.a.speed * DT
-        path, worst = self.pl.vertical_path(sq, dz_from, dz_to, step=step, grasp_dz=self.a.grasp_dz, dxy=self.dxy)
+        path, worst = self.pl.vertical_path(sq, dz_from, dz_to, step=step, grasp_dz=self.a.grasp_dz + self.zoff,
+                                            dxy=self.dxy)
         if worst > 0.003:
             print(f"  주의: {sq} 수직 경로 IK 오차 {worst * 1000:.1f} mm")
         self.where = (sq, dz_from)
@@ -114,7 +116,7 @@ class Runner:
 
     def go_hover(self, sq: str) -> None:
         q_h = self.pl.vertical_path(sq, 0.0, self.lift_of(sq), step=self.a.speed * DT,
-                                    grasp_dz=self.a.grasp_dz, dxy=self.dxy)[0][-1]
+                                    grasp_dz=self.a.grasp_dz + self.zoff, dxy=self.dxy)[0][-1]
         self.joint_move(q_h)
         self.where = (sq, self.lift_of(sq))
 

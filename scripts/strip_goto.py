@@ -34,6 +34,14 @@ from chessbot.taught import STORAGE, TaughtPlanner, is_square, load_taught  # no
 from taught_pick import Runner  # noqa: E402
 
 
+def set_slot(run, name: str, res: dict, data: dict) -> tuple[str, tuple[float, float], np.ndarray]:
+    """run의 수평 오프셋·높이 보정을 그 계산 칸에 맞춰 두고 (출발점, dxy, 목표 xy) 반환. 높이는 보관 칸 공통(S.storage_z)."""
+    base, dxy, target = slot_target(name, res, data)
+    run.dxy = dxy
+    run.zoff = S.storage_z(run.pl) - float(run.pl.tip(base)[0][2])
+    return base, dxy, target
+
+
 def slot_target(name: str, res: dict, data: dict) -> tuple[str, tuple[float, float], np.ndarray]:
     """계산한 칸 → (출발점 자세 이름, 그 자세에서 옮길 xy(m), 목표 xy)."""
     col, idx = ("w" if name.startswith("sw") else "b"), int(name[2:])
@@ -54,8 +62,7 @@ def star_slots(run, wrist, servo, res, data, slots, src) -> None:
         raise SystemExit(f"{src}에서 폰을 못 집음")
     cur = src
     for name in slots:
-        base, dxy, _ = slot_target(name, res, data)
-        run.dxy = dxy
+        base, dxy, _ = set_slot(run, name, res, data)
         run.place(base)  # 계산한 칸에 놓고 들기 높이로
         run.grip(run.a.open, 0.4)
         time.sleep(0.5)
@@ -73,12 +80,12 @@ def star_slots(run, wrist, servo, res, data, slots, src) -> None:
             servo.cal.setdefault("squares", {})[base] = {"p_star": c.tolist(), "J": J, "area": ar, "via": f"strip {name}"}
             servo.save()
             print(f"  {name}(출발점 {base}): p_star {np.round(c, 1)} 넓이 {ar}")
-        run.preset[base] = dxy  # 놓은 그 자리(계산 위치)에서 다시 집기
+        run.preset[base] = dxy  # 놓은 그 자리(계산 위치)에서 다시 집기(zoff는 그대로)
         g = run.pick(base)
         cur = name
         if g < 1.05:
             raise SystemExit(f"{name}에서 다시 집기 실패(그리퍼 {g:.1f}): 폰은 {name}에 있음")
-    run.dxy = (0.0, 0.0)
+    run.dxy, run.zoff = (0.0, 0.0), 0.0
     run.place(src)
     print(f"폰을 {src}에 돌려놓음. 저장: {servo.cal and 'outputs/real/hover_servo.json'}")
 
@@ -129,12 +136,13 @@ def main() -> None:
             run.dxy = (0.0, 0.0)
             run.go_look()
             return
+        print(f"보관 칸 집기·놓기 높이(고정): {S.storage_z(run.pl) * 1000:.1f} mm")
         for name in a.slots:
-            base, dxy, target = slot_target(name, res, data)
-            run.dxy = dxy
-            path, worst = run.pl.vertical_path(base, 0.0, run.lift_of(base), step=0.002, dxy=dxy)
+            base, dxy, target = set_slot(run, name, res, data)
+            path, worst = run.pl.vertical_path(base, 0.0, run.lift_of(base), step=0.002, dxy=dxy, grasp_dz=run.zoff)
             print(f"[{name}] 목표 로봇 xy ({target[0] * 1000:.1f}, {target[1] * 1000:.1f}) mm ← {base} 자세에서 "
-                  f"({dxy[0] * 1000:+.1f}, {dxy[1] * 1000:+.1f}) mm 옮김, 수직 경로 IK 오차 {worst * 1000:.1f} mm", flush=True)
+                  f"({dxy[0] * 1000:+.1f}, {dxy[1] * 1000:+.1f}) mm 옮김, 높이 {run.zoff * 1000:+.1f} mm, "
+                  f"수직 경로 IK 오차 {worst * 1000:.1f} mm", flush=True)
             if worst > 0.005:
                 print("  IK가 잘 안 맞음(팔이 닿기 어려운 곳일 수 있음) → 건너뜀")
                 continue
@@ -159,7 +167,7 @@ def main() -> None:
             run.vertical(base, run.lift_of(base), a.dz)
             time.sleep(1.5)
             run.vertical(base, a.dz, run.lift_of(base))
-        run.dxy = (0.0, 0.0)
+        run.dxy, run.zoff = (0.0, 0.0), 0.0
         run.go_look()
     except KeyboardInterrupt:
         print("\n중단")
