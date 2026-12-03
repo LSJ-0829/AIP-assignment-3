@@ -581,28 +581,28 @@
   },
   "f3": {
    "raw": {
-    "shoulder_pan.pos": 8.705,
-    "shoulder_lift.pos": -1.859,
-    "elbow_flex.pos": 36.864,
-    "wrist_flex.pos": 80.05,
-    "wrist_roll.pos": -25.632,
+    "shoulder_pan.pos": 10.463,
+    "shoulder_lift.pos": -1.149,
+    "elbow_flex.pos": 36.157,
+    "wrist_flex.pos": 80.045,
+    "wrist_roll.pos": -23.876,
     "gripper.pos": 11.963
    },
    "q_model_deg": [
-    8.71,
-    -14.22,
-    37.22,
+    10.46,
+    -13.51,
+    36.52,
     66.99,
-    -25.63
+    -23.88
    ],
    "time": "2026-12-03T22:19:27",
    "teleop": true,
    "tip_mm": [
-    193.1,
-    -23.8,
+    193.7,
+    -28.8,
     43.9
    ],
-   "nudged": "2026-12-04T01:39:00 right 1.0 forward 0.0 up 1.0 mm",
+   "nudged": "2026-12-04T06:39:12 right 5.0 forward 0.0 up 0.0 mm",
    "verticalized": "2026-12-04T06:34:51"
   },
   "g3": {

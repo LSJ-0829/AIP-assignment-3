@@ -237,7 +237,8 @@ class HoverServo:
         A = tool_axes(rot)
         J = np.array(c["J"], float)
         p_star = np.array(c["p_star"], float)
-        dxy = np.zeros(2)
+        dxy = np.array(run.dxy, float)  # 이미 옮긴 곳(방법 A 오프셋 등)에서 이어 맞춤
+        start = dxy.copy()
         prev = None
         DEBUG_DIR.mkdir(parents=True, exist_ok=True)
         for it in range(ITERS):
@@ -259,10 +260,11 @@ class HoverServo:
                 break
             d_tool = GAIN * np.linalg.solve(J, e)
             new = dxy + A @ d_tool
-            if np.linalg.norm(new) > MAX_OFFSET:
+            if np.linalg.norm(new - start) > MAX_OFFSET:
                 log(f"  [손목 맞춤] {name}: {np.linalg.norm(new) * 1000:.0f} mm 옮겨야 함(한도 {MAX_OFFSET * 1000:.0f}) "
                     "→ 잘못 찾았을 수 있어 기록 자세로")
-                return 0.0, 0.0
+                run.set_offset(name, tuple(start))
+                return float(start[0]), float(start[1])
             dxy = new
             run.set_offset(name, tuple(dxy))
             prev = p + J @ d_tool  # 옮긴 뒤 기물이 보일 곳에서 다시 찾기 시작

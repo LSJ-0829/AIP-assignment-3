@@ -437,6 +437,7 @@ class RealTasks:
         aligned = SS.align(self.run, base, self.wrist, self.run.servo, "pick", tag=name,
                            log=lambda m: self.log.add(step="align", msg=m.strip()))
         self.run.preset[base] = aligned
+        self.run.skip_servo_once = True  # 띠 맞춤을 이미 함
         g = self.run.pick(base)
         self._reset_offsets()
         return g

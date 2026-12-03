@@ -165,7 +165,10 @@ class Runner:
         # 보관·인계 자리(판 밖)는 더 벌려 내려감: 팔을 많이 뻗는 곳이라 내려가며 2~3 mm 흘러 한쪽 날이 말 머리를 침(2026-12-04 sb2)
         open_pct = self.a.open if is_square(src) else getattr(self.a, "open_offboard", self.a.open)
         self.grip(open_pct, 0.6)
-        if pre is None and self.servo is not None and self.wrist is not None:
+        skip = getattr(self, "skip_servo_once", False)
+        self.skip_servo_once = False
+        # 판 칸: 방법 A 오프셋(pre)에서 시작해 칸 위에서 손목으로 한 번 더 맞춤(B). 2026-12-04 f3: A 오프셋 1 mm 이하인데 옆으로 빗나감
+        if not skip and is_square(src) and self.servo is not None and self.wrist is not None:
             try:
                 self.servo.align(self, src, self.wrist)
             except Exception as exc:  # 맞춤이 실패해도 기록 자세로 집기는 계속
