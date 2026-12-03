@@ -64,23 +64,34 @@ def star_slots(run, wrist, servo, res, data, slots, src) -> None:
     cur = src
     for name in slots:
         base, dxy, _ = set_slot(run, name, res, data)
-        run.place(base)  # 계산한 칸에 놓고 들기 높이로
+        # 놓기 직전·직후 같은 자세(들기 높이)에서 찍어 비교: 달라진 곳 = 방금 놓은 폰(2026-12-04: 색만으로는 책상 반사광·
+        # 칠 얼룩도 잡혀 sb2에서 잘못 잼). 들고 있던 폰은 집게 사이(사진 아래쪽)라 아래 25 %는 뺌
+        run.go_hover(base)
+        time.sleep(0.5)
+        before = np.median(np.stack([wrist.grab() for _ in range(3)]), axis=0).astype(np.uint8)
+        run.place(base)  # 계산한 칸에 놓고 들기 높이로(같은 자세)
         run.grip(run.a.open, 0.4)
         time.sleep(0.5)
-        frames = [wrist.grab() for _ in range(3)]
-        rgb = np.median(np.stack(frames), axis=0).astype(np.uint8)
-        ana = SS.analyze(rgb, in_strip=False)  # 폰은 하나뿐: 띠 밖(어긋나게 놓임)이어도 찾음(2026-12-04 sb2)
-        h, w = rgb.shape[:2]
-        cand = [(c, ar) for c, ar in ana["pieces"] if 0.2 * w < c[0] < 0.8 * w and 0.15 * h < c[1] < 0.7 * h]
+        rgb = np.median(np.stack([wrist.grab() for _ in range(3)]), axis=0).astype(np.uint8)
         import cv2
-        cv2.imwrite(str(SS.DEBUG_DIR / f"strip_star_{name}.png"), cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR))
-        if not cand:
-            print(f"  {name}: 폰을 못 찾음 → 저장 안 함")
+        from chessbot import hover_servo as HS
+        m = HS.changed_mask(rgb, before)
+        h, w = m.shape
+        m[int(0.75 * h):] = 0
+        n, lab, st, cen = cv2.connectedComponentsWithStats(m, 8)
+        ks = [k for k in range(1, n) if 300 <= st[k, cv2.CC_STAT_AREA] <= 20000]
+        vis = cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
+        vis[m > 0] = (0.5 * vis[m > 0] + 0.5 * np.array([255, 0, 255])).astype(np.uint8)
+        if not ks:
+            print(f"  {name}: 놓은 폰을 못 찾음(바뀐 곳 없음) → 저장 안 함")
         else:
-            c, ar = max(cand, key=lambda t: t[1])
+            k = max(ks, key=lambda k_: st[k_, cv2.CC_STAT_AREA])
+            c, ar = cen[k].astype(float), int(st[k, cv2.CC_STAT_AREA])
+            cv2.drawMarker(vis, tuple(int(v) for v in c), (0, 255, 0), cv2.MARKER_CROSS, 22, 2)
             servo.cal.setdefault("squares", {})[base] = {"p_star": c.tolist(), "J": J, "area": ar, "via": f"strip {name}"}
             servo.save()
             print(f"  {name}(출발점 {base}): p_star {np.round(c, 1)} 넓이 {ar}")
+        cv2.imwrite(str(SS.DEBUG_DIR / f"strip_star_{name}.png"), vis)
         run.preset[base] = dxy  # 놓은 그 자리(계산 위치)에서 다시 집기(zoff는 그대로)
         g = run.pick(base)
         cur = name
