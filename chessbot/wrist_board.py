@@ -19,6 +19,7 @@ from dataclasses import dataclass
 import cv2
 import numpy as np
 
+from chessbot import align as AL
 from chessbot.real_io import REAL_DIR
 
 FILES = "abcdefgh"
@@ -130,6 +131,10 @@ DARK_DAB = 10.0  # 주황 말은 색이 바뀜(20 넘음)
 DISC_R = 0.3  # 칸 단위
 
 
+last_aligned: np.ndarray | None = None
+last_ecc = 0.0
+
+
 def detect(rgb: np.ndarray, wb: WristBoard, empty: np.ndarray) -> tuple[list[WristPiece], np.ndarray]:
     """칸마다 가운데 원(받침이 놓이는 곳)을 빈 판 사진과 비교.
 
@@ -138,6 +143,12 @@ def detect(rgb: np.ndarray, wb: WristBoard, empty: np.ndarray) -> tuple[list[Wri
     어두운 칸은 무늬가 약해 NCC가 흔들리므로 밝기 흩어짐 비(std 비)도 같이 봄.
     어두운 칸은 무늬가 약해 NCC가 흔들리므로(헛검출 b4·d4·f8) 평균 밝기·색 변화로 봄.
     """
+    # 대기 자세로 돌아올 때마다 손이 조금 다르게 멈춰 사진이 어긋남(2026-12-04 첫 이동 뒤 헛검출 20개):
+    # 지금 사진을 빈 판 사진 좌표로 맞춘 뒤(chessbot.align) 칸마다 비교. 칸 좌표(wb)는 빈 판 사진 기준.
+    M, ecc = AL.homography(rgb, empty)
+    rgb, valid = AL.warp_cur_to_ref(rgb, M, empty.shape)
+    global last_aligned, last_ecc
+    last_aligned, last_ecc = rgb, ecc  # 결과 그림은 이 사진(빈 판 좌표) 위에
     h, w = rgb.shape[:2]
     lab = cv2.cvtColor(rgb, cv2.COLOR_RGB2LAB).astype(np.float32)
     lab0 = cv2.cvtColor(empty, cv2.COLOR_RGB2LAB).astype(np.float32)
@@ -149,7 +160,9 @@ def detect(rgb: np.ndarray, wb: WristBoard, empty: np.ndarray) -> tuple[list[Wri
     stats = {}
     for f in range(8):
         for r in range(8):
-            m = np.hypot(uv[..., 0] - (f + 0.5), uv[..., 1] - (r + 0.5)) < DISC_R
+            m = (np.hypot(uv[..., 0] - (f + 0.5), uv[..., 1] - (r + 0.5)) < DISC_R) & (valid > 0)
+            if m.sum() < 30:
+                continue
             a, b = L[m], L0[m]
             a0, b0 = a - a.mean(), b - b.mean()
             ncc = float((a0 * b0).sum() / (np.sqrt((a0 * a0).sum() * (b0 * b0).sum()) + 1e-6))

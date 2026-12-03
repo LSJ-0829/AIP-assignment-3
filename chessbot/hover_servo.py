@@ -20,6 +20,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from chessbot import align as AL
 from chessbot.real_io import REAL_DIR
 
 CAL_FILE = REAL_DIR / "hover_servo.json"
@@ -49,7 +50,26 @@ def tool_axes(rot: np.ndarray) -> np.ndarray:
     return A
 
 
+JAW_DARK = 40  # 집게(카메라에 고정, 판 위가 아님): 이보다 어두운 곳 둘레는 뺌
+EDGE_PX = 12  # 사진 가장자리(정렬 뒤 경계)는 뺌
+MIN_ECC = 0.6  # 빈 자리 사진과 맞춘 정도가 이보다 낮으면 믿지 않음
+last_ecc = 0.0
+
+
 def changed_mask(cur: np.ndarray, empty: np.ndarray) -> np.ndarray:
+    """빈 자리 사진을 지금 사진에 판 평면 기준으로 맞춘 뒤(chessbot.align) 바뀐 화소.
+    2026-12-04: 같은 관절값으로 가도 손이 멈추는 곳이 달라 손목 사진이 10~20 px 어긋남 → 맞추지 않으면 칸 경계가 모두 잡힘."""
+    global last_ecc
+    M, last_ecc = AL.homography(cur, empty)
+    ref, valid = AL.warp_ref_to_cur(empty, M, cur.shape)
+    jaw = (cv2.cvtColor(cur, cv2.COLOR_RGB2GRAY) < JAW_DARK) | (cv2.cvtColor(empty, cv2.COLOR_RGB2GRAY) < JAW_DARK)
+    jaw = cv2.dilate(jaw.astype(np.uint8), np.ones((15, 15), np.uint8)) > 0
+    keep = cv2.erode(valid, np.ones((2 * EDGE_PX + 1, 2 * EDGE_PX + 1), np.uint8)) > 0
+    keep[:EDGE_PX], keep[-EDGE_PX:], keep[:, :EDGE_PX], keep[:, -EDGE_PX:] = False, False, False, False
+    return _changed(cur, ref) * (keep & ~jaw).astype(np.uint8)
+
+
+def _changed(cur: np.ndarray, empty: np.ndarray) -> np.ndarray:
     lab = cv2.cvtColor(cv2.GaussianBlur(cur, (3, 3), 0), cv2.COLOR_RGB2LAB).astype(np.float32)
     lab0 = cv2.cvtColor(cv2.GaussianBlur(empty, (3, 3), 0), cv2.COLOR_RGB2LAB).astype(np.float32)
     a, b = lab[..., 0], lab0[..., 0]
@@ -125,6 +145,8 @@ class HoverServo:
         p_star = np.array(c["p_star"], float)
         r_px = float(np.linalg.norm(np.array(c["J"], float), axis=0).mean()) * PIECE_R_M
         m = changed_mask(rgb, empty)
+        if last_ecc < MIN_ECC:
+            return None, 0.0
         p, fill = mean_shift(m, p_star if start is None else start, r_px)
         if fill < 0.15:
             return None, fill
@@ -155,7 +177,8 @@ class HoverServo:
                 cv2.circle(vis, tuple(int(v) for v in p), 6, (0, 0, 255), 2)
             cv2.imwrite(str(DEBUG_DIR / f"{name}_{it}.png"), vis)
             if p is None:
-                log(f"  [손목 맞춤] {name}: 기물을 못 찾음(채움 {fill:.2f}) → 지금까지 {dxy * 1000} mm")
+                log(f"  [손목 맞춤] {name}: 기물을 못 찾음(채움 {fill:.2f}, 빈 자리 사진 맞춤 {last_ecc:.2f}) "
+                    f"→ 지금까지 {np.round(dxy * 1000, 1)} mm")
                 break
             e = p_star - p
             if np.linalg.norm(e) < TOL_PX:

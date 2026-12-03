@@ -71,7 +71,7 @@ def main() -> None:
     wr = {p.square: p.color for p in wp}
 
     cv2.imwrite(str(REAL_DIR / "vision_test_tripod.png"), cv2.cvtColor(V.draw(t, bv, tp, tfg), cv2.COLOR_RGB2BGR))
-    cv2.imwrite(str(REAL_DIR / "vision_test_wrist.png"), cv2.cvtColor(W.draw(w, wb, wp, wfg), cv2.COLOR_RGB2BGR))
+    cv2.imwrite(str(REAL_DIR / "vision_test_wrist.png"), cv2.cvtColor(W.draw(W.last_aligned, wb, wp, wfg), cv2.COLOR_RGB2BGR))
 
     print("삼각대:", tri or "없음")
     print("손목  :", wr or "없음", "" if shift is None else f"(꼭짓점 어긋남 {shift:.1f} px)")

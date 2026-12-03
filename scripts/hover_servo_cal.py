@@ -41,13 +41,19 @@ def grab_median(wrist, n: int = 3) -> np.ndarray:
 
 
 def piece_centroid(rgb: np.ndarray, empty: np.ndarray) -> tuple[np.ndarray | None, int]:
-    """판에 폰 하나만 있을 때: 바뀐 화소 중 가장 큰 덩어리의 중심."""
+    """판에 폰 하나만 있을 때: 빈 자리 사진과 맞춘 뒤 바뀐 덩어리 중 사진 가운데 쪽에서 가장 큰 것의 중심."""
     m = HS.changed_mask(rgb, empty)
-    n, lab, stats, cents = cv2.connectedComponentsWithStats(m, 8)
-    if n <= 1:
+    if HS.last_ecc < HS.MIN_ECC:
+        print(f"    빈 자리 사진과 잘 안 맞음(ECC {HS.last_ecc:.2f})")
         return None, 0
-    k = 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))
-    return cents[k].astype(float), int(stats[k, cv2.CC_STAT_AREA])
+    n, lab, stats, cents = cv2.connectedComponentsWithStats(m, 8)
+    h, w = m.shape
+    best, area = None, 0
+    for k in range(1, n):
+        a_, (cx, cy) = int(stats[k, cv2.CC_STAT_AREA]), cents[k]
+        if 300 <= a_ <= 30000 and 0.12 * w < cx < 0.88 * w and 0.08 * h < cy < 0.85 * h and a_ > area:
+            best, area = cents[k].astype(float), a_
+    return best, area
 
 
 def main() -> None:

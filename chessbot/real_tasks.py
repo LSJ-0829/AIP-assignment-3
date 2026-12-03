@@ -223,7 +223,7 @@ class RealTasks:
         tri = {p.square: p.color for p in pieces}
         wr = {p.square: p.color for p in wp}
         if stem is not None:
-            cv2.imwrite(str(stem) + "_wrist.png", cv2.cvtColor(WB.draw(w, self.wrist_board, wp, wfg), cv2.COLOR_RGB2BGR))
+            cv2.imwrite(str(stem) + "_wrist.png", cv2.cvtColor(WB.draw(WB.last_aligned, self.wrist_board, wp, wfg), cv2.COLOR_RGB2BGR))
             self.log.add(step="snap", tripod=tri, wrist=wr)
         out = []
         for p in pieces:
