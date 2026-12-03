@@ -78,6 +78,12 @@ def star_slots(run, wrist, servo, res, data, slots, src) -> None:
         m = HS.changed_mask(rgb, before)
         h, w = m.shape
         m[int(0.75 * h):] = 0
+        # 반짝이는 책상 반사광은 카메라가 조금만 움직여도 자리가 바뀌어 '차이'로 잡힘(2026-12-04) → 말 색(흰·주황)이고
+        # 띠 근처(띠 영역을 칸 하나 넓이만큼 넓힌 곳)인 곳만
+        ana = SS.analyze(rgb, in_strip=False)
+        near = cv2.dilate(SS.analyze(rgb)["hull"], np.ones((61, 61), np.uint8)) > 0
+        m = (m > 0) & (ana.get("piece_mask", np.zeros_like(m)) > 0) & near
+        m = m.astype(np.uint8)
         n, lab, st, cen = cv2.connectedComponentsWithStats(m, 8)
         ks = [k for k in range(1, n) if 300 <= st[k, cv2.CC_STAT_AREA] <= 20000]
         vis = cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
@@ -109,6 +115,8 @@ def main() -> None:
     ap.add_argument("--forward", type=float, default=0.0, help="mm, 앞(8랭크·삼각대 쪽) 보정을 더함")
     ap.add_argument("--right", type=float, default=0.0, help="mm, 오른쪽(h파일 쪽) 보정을 더함")
     ap.add_argument("--up", type=float, default=0.0, help="mm, 그 칸 집기·놓기 높이를 위(+)/아래(-)로 보정(누적)")
+    ap.add_argument("--strip", choices=("w", "b"), default=None,
+                    help="--forward/--right를 칸 하나가 아니라 그 띠 16칸 전체에 더함(w = 흰 sw, b = 주황 sb)")
     ap.add_argument("--align", choices=("place", "pick"), default=None, help="손목으로 칸(place)·말(pick) 가운데에 맞춤")
     ap.add_argument("--view", action="store_true", help="칸 위에서 손목 사진만 찍고 칸·말 분석 그림 저장(맞추거나 내려가지 않음)")
     ap.add_argument("--star", action="store_true",
@@ -122,7 +130,14 @@ def main() -> None:
             zmm[name] = round(zmm.get(name, 0.0) + a.up, 1)
             print(f"{name} 높이 보정: {zmm[name]:+.1f} mm")
         S.save_adjust(adj)
-    if a.forward or a.right:
+    if (a.forward or a.right) and a.strip:
+        adj = S.load_adjust()
+        st = adj.setdefault("_strip", {})
+        r0, f0 = st.get(a.strip, [0.0, 0.0])
+        st[a.strip] = [round(r0 + a.right, 1), round(f0 + a.forward, 1)]
+        print(f"{'흰 sw' if a.strip == 'w' else '주황 sb'} 띠 전체 보정(오른쪽, 앞) mm: {st[a.strip]}")
+        S.save_adjust(adj)
+    elif a.forward or a.right:
         adj = S.load_adjust()
         for name in a.slots:
             r0, f0 = adj.get(name, [0.0, 0.0])

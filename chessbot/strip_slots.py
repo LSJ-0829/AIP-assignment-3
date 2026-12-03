@@ -172,8 +172,11 @@ def compute_slots(rgb: np.ndarray, bv: V.BoardView, M: np.ndarray, taught_px: di
             # 2026-12-04 두 띠 모두 y가 +15 mm 안팎으로 같은 쪽에 치우쳐 나옴 → 띠가 아니라 식의 치우침)
             robot = board_m_to_robot(pb - spot_bias, M)
             name = ("sw" if col == "w" else "sb") + str(idx)
+            u_r, u_f = board_dirs(M)
+            strip_adj = adjust.get("_strip", {}).get(col)  # 띠 전체 보정(mm, 오른쪽·앞): 2026-12-04 주황 띠가 통째로 바깥쪽으로 어긋남
+            if isinstance(strip_adj, list):
+                robot = robot + (strip_adj[0] * u_r + strip_adj[1] * u_f) / 1000
             if isinstance(adjust.get(name), list):  # 사람이 보고 맞춘 칸별 보정(mm, 오른쪽·앞)
-                u_r, u_f = board_dirs(M)
                 robot = robot + (adjust[name][0] * u_r + adjust[name][1] * u_f) / 1000
             cells.append({"px": px, "board": pb, "robot": robot})
         res[col] = cells
