@@ -196,8 +196,8 @@ class Runner:
         print(f"[move] {src} → {dst}")
         g = self.pick(src)
         off = self.last_offset
-        # 2 cm 든 뒤 그리퍼 값: 폰을 쥐면 1.6~1.9, 빈손 0.9 안팎(2026-12-04 실측)
-        verdict = "잡음" if g >= 1.4 else "못 잡음(빈손)"
+        # 2 cm 든 뒤 그리퍼 값: 폰을 쥐면 1.2~1.9(가는 주황 폰 1.2), 빈손 0.9 안팎(2026-12-04 실측) → 차이가 작아 참고용
+        verdict = "잡음" if g >= 1.05 else "못 잡음(빈손)"
         print(f"  → {verdict} (그리퍼 {g:.1f}, 손목 맞춤 {off[0] * 1000:+.1f}, {off[1] * 1000:+.1f} mm)")
         self.place(dst)
 
