@@ -214,17 +214,17 @@
   "g1": {
    "raw": {
     "shoulder_pan.pos": 25.231,
-    "shoulder_lift.pos": -24.791,
-    "elbow_flex.pos": 55.956,
-    "wrist_flex.pos": 77.714,
+    "shoulder_lift.pos": -16.042,
+    "elbow_flex.pos": 49.39,
+    "wrist_flex.pos": 81.71,
     "wrist_roll.pos": -40.747,
     "gripper.pos": 21.904
    },
    "q_model_deg": [
     25.23,
-    -37.15,
-    56.32,
-    64.65,
+    -28.4,
+    49.75,
+    68.65,
     -40.75
    ],
    "time": "2026-12-03T22:16:00",
@@ -233,22 +233,23 @@
     155.5,
     -55.2,
     43.9
-   ]
+   ],
+   "verticalized": "2026-12-04T06:34:51"
   },
   "h1": {
    "raw": {
     "shoulder_pan.pos": 32.879,
-    "shoulder_lift.pos": -17.758,
-    "elbow_flex.pos": 49.89,
-    "wrist_flex.pos": 75.604,
+    "shoulder_lift.pos": -8.258,
+    "elbow_flex.pos": 41.577,
+    "wrist_flex.pos": 81.738,
     "wrist_roll.pos": -40.747,
     "gripper.pos": 8.088
    },
    "q_model_deg": [
     32.88,
-    -30.12,
-    50.25,
-    62.54,
+    -20.62,
+    41.94,
+    68.68,
     -40.75
    ],
    "time": "2026-12-03T22:16:10",
@@ -257,7 +258,8 @@
     160.1,
     -78.6,
     46.8
-   ]
+   ],
+   "verticalized": "2026-12-04T06:34:51"
   },
   "a2": {
    "raw": {
@@ -334,17 +336,17 @@
   "d2": {
    "raw": {
     "shoulder_pan.pos": -12.923,
-    "shoulder_lift.pos": -5.538,
-    "elbow_flex.pos": 41.802,
-    "wrist_flex.pos": 82.901,
+    "shoulder_lift.pos": -10.865,
+    "elbow_flex.pos": 46.399,
+    "wrist_flex.pos": 79.527,
     "wrist_roll.pos": -45.934,
     "gripper.pos": 14.575
    },
    "q_model_deg": [
     -12.92,
-    -17.9,
-    42.16,
-    69.84,
+    -23.23,
+    46.76,
+    66.47,
     -45.93
    ],
    "time": "2026-12-03T22:16:41",
@@ -353,22 +355,23 @@
     172.9,
     30.6,
     41.2
-   ]
+   ],
+   "verticalized": "2026-12-04T06:34:51"
   },
   "e2": {
    "raw": {
     "shoulder_pan.pos": -1.758,
-    "shoulder_lift.pos": -7.56,
-    "elbow_flex.pos": 42.418,
-    "wrist_flex.pos": 84.923,
+    "shoulder_lift.pos": -13.809,
+    "elbow_flex.pos": 47.55,
+    "wrist_flex.pos": 81.32,
     "wrist_roll.pos": -47.868,
     "gripper.pos": 2.359
    },
    "q_model_deg": [
     -1.76,
-    -19.92,
-    42.78,
-    71.86,
+    -26.17,
+    47.91,
+    68.26,
     -47.87
    ],
    "time": "2026-12-03T22:16:50",
@@ -377,7 +380,8 @@
     171.9,
     3.9,
     44.0
-   ]
+   ],
+   "verticalized": "2026-12-04T06:34:51"
   },
   "f2": {
    "raw": {
@@ -478,17 +482,17 @@
   "b3": {
    "raw": {
     "shoulder_pan.pos": -32.615,
-    "shoulder_lift.pos": 6.945,
-    "elbow_flex.pos": 25.802,
-    "wrist_flex.pos": 86.505,
+    "shoulder_lift.pos": 1.949,
+    "elbow_flex.pos": 31.107,
+    "wrist_flex.pos": 82.005,
     "wrist_roll.pos": -41.626,
     "gripper.pos": 10.447
    },
    "q_model_deg": [
-    -32.62,
-    -5.41,
-    26.16,
-    73.44,
+    -32.61,
+    -10.41,
+    31.47,
+    68.95,
     -41.63
    ],
    "time": "2026-12-03T22:18:34",
@@ -497,22 +501,23 @@
     178.2,
     89.0,
     48.0
-   ]
+   ],
+   "verticalized": "2026-12-04T06:34:51"
   },
   "c3": {
    "raw": {
     "shoulder_pan.pos": -21.538,
-    "shoulder_lift.pos": -15.121,
-    "elbow_flex.pos": 44.967,
-    "wrist_flex.pos": 77.714,
+    "shoulder_lift.pos": -5.681,
+    "elbow_flex.pos": 36.286,
+    "wrist_flex.pos": 84.453,
     "wrist_roll.pos": -37.934,
     "gripper.pos": 9.857
    },
    "q_model_deg": [
     -21.54,
-    -27.48,
-    45.33,
-    64.65,
+    -18.04,
+    36.65,
+    71.39,
     -37.93
    ],
    "time": "2026-12-03T22:18:58",
@@ -521,22 +526,23 @@
     180.0,
     55.5,
     53.4
-   ]
+   ],
+   "verticalized": "2026-12-04T06:34:51"
   },
   "d3": {
    "raw": {
     "shoulder_pan.pos": -13.099,
-    "shoulder_lift.pos": -15.121,
-    "elbow_flex.pos": 44.967,
-    "wrist_flex.pos": 78.769,
+    "shoulder_lift.pos": -6.941,
+    "elbow_flex.pos": 37.592,
+    "wrist_flex.pos": 84.407,
     "wrist_roll.pos": -33.538,
     "gripper.pos": 21.483
    },
    "q_model_deg": [
     -13.1,
-    -27.48,
-    45.33,
-    65.71,
+    -19.3,
+    37.95,
+    71.35,
     -33.54
    ],
    "time": "2026-12-03T22:19:03",
@@ -545,22 +551,23 @@
     184.1,
     33.6,
     53.1
-   ]
+   ],
+   "verticalized": "2026-12-04T06:34:51"
   },
   "e3": {
    "raw": {
     "shoulder_pan.pos": -0.791,
-    "shoulder_lift.pos": -20.923,
-    "elbow_flex.pos": 53.846,
-    "wrist_flex.pos": 70.945,
+    "shoulder_lift.pos": -6.468,
+    "elbow_flex.pos": 40.941,
+    "wrist_flex.pos": 80.583,
     "wrist_roll.pos": -28.352,
     "gripper.pos": 14.406
    },
    "q_model_deg": [
     -0.79,
-    -33.28,
-    54.21,
-    57.88,
+    -18.83,
+    41.3,
+    67.52,
     -28.35
    ],
    "time": "2026-12-03T22:19:23",
@@ -569,46 +576,49 @@
     186.0,
     1.9,
     44.6
-   ]
+   ],
+   "verticalized": "2026-12-04T06:34:51"
   },
   "f3": {
    "raw": {
-    "shoulder_pan.pos": 8.352,
-    "shoulder_lift.pos": -15.473,
-    "elbow_flex.pos": 50.593,
-    "wrist_flex.pos": 68.835,
-    "wrist_roll.pos": -25.978,
+    "shoulder_pan.pos": 8.705,
+    "shoulder_lift.pos": -1.859,
+    "elbow_flex.pos": 36.864,
+    "wrist_flex.pos": 80.05,
+    "wrist_roll.pos": -25.632,
     "gripper.pos": 11.963
    },
    "q_model_deg": [
-    8.35,
-    -27.83,
-    50.95,
-    55.77,
-    -25.98
+    8.71,
+    -14.22,
+    37.22,
+    66.99,
+    -25.63
    ],
    "time": "2026-12-03T22:19:27",
    "teleop": true,
    "tip_mm": [
-    193.0,
-    -22.8,
-    42.9
-   ]
+    193.1,
+    -23.8,
+    43.9
+   ],
+   "nudged": "2026-12-04T01:39:00 right 1.0 forward 0.0 up 1.0 mm",
+   "verticalized": "2026-12-04T06:34:51"
   },
   "g3": {
    "raw": {
     "shoulder_pan.pos": 17.846,
-    "shoulder_lift.pos": -9.407,
-    "elbow_flex.pos": 44.791,
-    "wrist_flex.pos": 69.011,
+    "shoulder_lift.pos": 3.157,
+    "elbow_flex.pos": 31.429,
+    "wrist_flex.pos": 80.469,
     "wrist_roll.pos": -22.725,
     "gripper.pos": 12.805
    },
    "q_model_deg": [
     17.85,
-    -21.77,
-    45.15,
-    55.95,
+    -9.2,
+    31.79,
+    67.41,
     -22.72
    ],
    "time": "2026-12-03T22:19:33",
@@ -617,22 +627,23 @@
     197.4,
     -51.2,
     44.4
-   ]
+   ],
+   "verticalized": "2026-12-04T06:34:51"
   },
   "h3": {
    "raw": {
     "shoulder_pan.pos": 26.286,
-    "shoulder_lift.pos": -1.67,
-    "elbow_flex.pos": 38.637,
-    "wrist_flex.pos": 67.077,
+    "shoulder_lift.pos": 10.678,
+    "elbow_flex.pos": 23.893,
+    "wrist_flex.pos": 80.484,
     "wrist_roll.pos": -19.648,
     "gripper.pos": 12.468
    },
    "q_model_deg": [
     26.29,
-    -14.03,
-    39.0,
-    54.02,
+    -1.68,
+    24.25,
+    67.42,
     -19.65
    ],
    "time": "2026-12-03T22:19:40",
@@ -641,7 +652,8 @@
     201.6,
     -80.6,
     42.2
-   ]
+   ],
+   "verticalized": "2026-12-04T06:34:51"
   },
   "a4": {
    "raw": {
@@ -814,17 +826,17 @@
   "h4": {
    "raw": {
     "shoulder_pan.pos": 21.714,
-    "shoulder_lift.pos": 12.659,
-    "elbow_flex.pos": 18.945,
-    "wrist_flex.pos": 78.681,
+    "shoulder_lift.pos": 18.137,
+    "elbow_flex.pos": 11.815,
+    "wrist_flex.pos": 85.106,
     "wrist_roll.pos": 12.967,
     "gripper.pos": 2.612
    },
    "q_model_deg": [
     21.71,
-    0.3,
-    19.3,
-    65.62,
+    5.78,
+    12.17,
+    72.05,
     12.97
    ],
    "time": "2026-12-03T22:24:42",
@@ -833,7 +845,8 @@
     224.1,
     -74.0,
     48.3
-   ]
+   ],
+   "verticalized": "2026-12-04T06:34:51"
   },
   "a5": {
    "raw": {
@@ -862,17 +875,17 @@
   "b5": {
    "raw": {
     "shoulder_pan.pos": -27.077,
-    "shoulder_lift.pos": 29.538,
-    "elbow_flex.pos": -6.725,
-    "wrist_flex.pos": 96.527,
+    "shoulder_lift.pos": 24.099,
+    "elbow_flex.pos": 0.801,
+    "wrist_flex.pos": 90.163,
     "wrist_roll.pos": 9.89,
     "gripper.pos": 41.702
    },
    "q_model_deg": [
     -27.08,
-    17.18,
-    -6.36,
-    83.47,
+    11.74,
+    1.16,
+    77.1,
     9.89
    ],
    "time": "2026-12-03T22:25:56",
@@ -881,22 +894,23 @@
     228.9,
     97.0,
     55.3
-   ]
+   ],
+   "verticalized": "2026-12-04T06:34:51"
   },
   "c5": {
    "raw": {
     "shoulder_pan.pos": -19.253,
-    "shoulder_lift.pos": 29.538,
-    "elbow_flex.pos": -9.978,
-    "wrist_flex.pos": 99.956,
+    "shoulder_lift.pos": 23.73,
+    "elbow_flex.pos": -1.976,
+    "wrist_flex.pos": 93.309,
     "wrist_roll.pos": 10.857,
     "gripper.pos": 17.607
    },
    "q_model_deg": [
     -19.25,
-    17.18,
-    -9.62,
-    86.9,
+    11.37,
+    -1.62,
+    80.25,
     10.86
    ],
    "time": "2026-12-03T22:26:10",
@@ -905,46 +919,48 @@
     240.8,
     70.4,
     62.9
-   ]
+   ],
+   "verticalized": "2026-12-04T06:34:51"
   },
   "d5": {
    "raw": {
-    "shoulder_pan.pos": -10.813,
-    "shoulder_lift.pos": 23.473,
-    "elbow_flex.pos": -1.89,
-    "wrist_flex.pos": 96.879,
-    "wrist_roll.pos": 12.0,
+    "shoulder_pan.pos": -10.518,
+    "shoulder_lift.pos": 25.171,
+    "elbow_flex.pos": 0.099,
+    "wrist_flex.pos": 93.182,
+    "wrist_roll.pos": 12.297,
     "gripper.pos": 12.216
    },
    "q_model_deg": [
-    -10.81,
-    11.11,
-    -1.53,
-    83.82,
-    12.0
+    -10.52,
+    12.81,
+    0.46,
+    80.12,
+    12.3
    ],
    "time": "2026-12-03T22:26:25",
    "teleop": true,
    "tip_mm": [
-    240.3,
-    38.3,
-    63.8
-   ]
+    242.2,
+    37.6,
+    53.7
+   ],
+   "nudged": "2026-12-04T01:55:45 right 6.0 forward -6.0 up 0.0 mm"
   },
   "e5": {
    "raw": {
     "shoulder_pan.pos": -5.187,
-    "shoulder_lift.pos": 32.0,
-    "elbow_flex.pos": -7.956,
-    "wrist_flex.pos": 99.868,
+    "shoulder_lift.pos": 20.893,
+    "elbow_flex.pos": 7.003,
+    "wrist_flex.pos": 87.17,
     "wrist_roll.pos": 12.527,
     "gripper.pos": 16.596
    },
    "q_model_deg": [
     -5.19,
-    19.64,
-    -7.6,
-    86.81,
+    8.53,
+    7.36,
+    74.11,
     12.53
    ],
    "time": "2026-12-03T22:26:47",
@@ -953,22 +969,23 @@
     244.0,
     18.4,
     51.0
-   ]
+   ],
+   "verticalized": "2026-12-04T06:34:51"
   },
   "f5": {
    "raw": {
     "shoulder_pan.pos": 4.22,
-    "shoulder_lift.pos": 26.989,
-    "elbow_flex.pos": -4.088,
-    "wrist_flex.pos": 97.407,
+    "shoulder_lift.pos": 20.43,
+    "elbow_flex.pos": 4.661,
+    "wrist_flex.pos": 89.972,
     "wrist_roll.pos": 15.956,
     "gripper.pos": 16.259
    },
    "q_model_deg": [
     4.22,
-    14.63,
-    -3.73,
-    84.35,
+    8.07,
+    5.02,
+    76.91,
     15.96
    ],
    "time": "2026-12-03T22:27:03",
@@ -977,22 +994,23 @@
     244.8,
     -15.4,
     57.8
-   ]
+   ],
+   "verticalized": "2026-12-04T06:34:51"
   },
   "g5": {
    "raw": {
     "shoulder_pan.pos": 10.637,
-    "shoulder_lift.pos": 34.374,
-    "elbow_flex.pos": -12.967,
-    "wrist_flex.pos": 99.868,
+    "shoulder_lift.pos": 26.219,
+    "elbow_flex.pos": -1.421,
+    "wrist_flex.pos": 90.267,
     "wrist_roll.pos": 17.714,
     "gripper.pos": 20.977
    },
    "q_model_deg": [
     10.64,
-    22.01,
-    -12.61,
-    86.81,
+    13.86,
+    -1.06,
+    77.21,
     17.71
    ],
    "time": "2026-12-03T22:27:18",
@@ -1001,7 +1019,8 @@
     252.3,
     -40.3,
     53.6
-   ]
+   ],
+   "verticalized": "2026-12-04T06:34:51"
   },
   "h5": {
    "raw": {
@@ -1126,17 +1145,17 @@
   "e6": {
    "raw": {
     "shoulder_pan.pos": -4.132,
-    "shoulder_lift.pos": 36.747,
-    "elbow_flex.pos": -17.275,
-    "wrist_flex.pos": 100.132,
+    "shoulder_lift.pos": 30.491,
+    "elbow_flex.pos": -8.087,
+    "wrist_flex.pos": 92.66,
     "wrist_roll.pos": 14.901,
     "gripper.pos": 15.08
    },
    "q_model_deg": [
     -4.13,
-    24.39,
-    -16.92,
-    87.07,
+    18.13,
+    -7.73,
+    79.6,
     14.9
    ],
    "time": "2026-12-03T22:28:41",
@@ -1145,7 +1164,8 @@
     263.9,
     16.1,
     54.8
-   ]
+   ],
+   "verticalized": "2026-12-04T06:34:51"
   },
   "f6": {
    "raw": {
@@ -1222,17 +1242,17 @@
   "a7": {
    "raw": {
     "shoulder_pan.pos": -28.22,
-    "shoulder_lift.pos": 47.824,
-    "elbow_flex.pos": -35.473,
-    "wrist_flex.pos": 96.527,
+    "shoulder_lift.pos": 50.085,
+    "elbow_flex.pos": -39.35,
+    "wrist_flex.pos": 99.26,
     "wrist_roll.pos": 8.571,
     "gripper.pos": 20.977
    },
    "q_model_deg": [
     -28.22,
-    35.46,
-    -35.11,
-    83.47,
+    37.73,
+    -38.99,
+    86.2,
     8.57
    ],
    "time": "2026-12-03T22:29:11",
@@ -1241,7 +1261,8 @@
     275.6,
     126.9,
     56.4
-   ]
+   ],
+   "verticalized": "2026-12-04T06:34:51"
   },
   "b7": {
    "raw": {
@@ -1269,27 +1290,28 @@
   },
   "c7": {
    "raw": {
-    "shoulder_pan.pos": -15.209,
-    "shoulder_lift.pos": 44.923,
-    "elbow_flex.pos": -30.901,
+    "shoulder_pan.pos": -16.18,
+    "shoulder_lift.pos": 48.696,
+    "elbow_flex.pos": -37.005,
     "wrist_flex.pos": 100.044,
-    "wrist_roll.pos": 11.297,
+    "wrist_roll.pos": 10.326,
     "gripper.pos": 18.703
    },
    "q_model_deg": [
-    -15.21,
-    32.56,
-    -30.54,
+    -16.18,
+    36.34,
+    -36.65,
     86.98,
-    11.3
+    10.33
    ],
    "time": "2026-12-03T22:29:22",
    "teleop": true,
    "tip_mm": [
-    282.1,
-    65.9,
+    291.2,
+    73.0,
     56.1
-   ]
+   ],
+   "nudged": "2026-12-04T02:00:26 right 0.0 forward 1.0 up 0.0 mm"
   },
   "d7": {
    "raw": {
@@ -1317,27 +1339,28 @@
   },
   "e7": {
    "raw": {
-    "shoulder_pan.pos": -4.044,
-    "shoulder_lift.pos": 44.484,
-    "elbow_flex.pos": -30.901,
+    "shoulder_pan.pos": -4.085,
+    "shoulder_lift.pos": 45.887,
+    "elbow_flex.pos": -33.154,
     "wrist_flex.pos": 100.044,
-    "wrist_roll.pos": 15.956,
+    "wrist_roll.pos": 15.915,
     "gripper.pos": 18.787
    },
    "q_model_deg": [
-    -4.04,
-    32.12,
-    -30.54,
+    -4.08,
+    33.53,
+    -32.79,
     86.98,
-    15.96
+    15.92
    ],
    "time": "2026-12-03T22:29:30",
    "teleop": true,
    "tip_mm": [
-    290.7,
-    17.6,
+    294.7,
+    18.1,
     57.8
-   ]
+   ],
+   "nudged": "2026-12-04T02:10:01 right 0.0 forward 4.0 up 0.0 mm"
   },
   "f7": {
    "raw": {
