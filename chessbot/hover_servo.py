@@ -141,7 +141,9 @@ class HoverServo:
         """(집기 자세 기울기 도, 들기 높이 m). 목표 위치(p_star)는 주로 이 둘로 정해짐."""
         _, rot = pl.tip(name)
         pitch = math.degrees(math.asin(float(np.clip(-rot[2, 2], -1, 1))))
-        path, _ = pl.vertical_path(name, 0.0, 0.08, step=0.002)
+        from chessbot.taught import BOARD_H, is_square
+        lift = 0.08 + (0.0 if is_square(name) else BOARD_H)  # Runner.lift_of와 같게: 판 밖 자리는 판 두께만큼 더 들어 봄
+        path, _ = pl.vertical_path(name, 0.0, lift, step=0.002)
         h = float(pl.kin.fk(path[-1])[0][2] - pl.tip(name)[0][2])
         return pitch, h
 

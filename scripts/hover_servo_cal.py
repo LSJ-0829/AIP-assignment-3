@@ -10,6 +10,7 @@
                                                            #    칸별로 재기(잰 칸 = 그 값, 나머지 판 칸 = 거리 가중 보간).
                                                            #    끊기면 같은 명령에 --skip-done(이미 잰 칸 건너뜀)
     python scripts/hover_servo_cal.py test d4              # 3) d4 위에서 맞춤만 해 보기(내려가지 않음)
+    python scripts/hover_servo_cal.py occ sw0 --only sw8   # 자리 위로 가서 차 있는지만 판단(로봇은 집지 않음)
 결과: outputs/real/hover_empty/<자리>.png, outputs/real/hover_servo.json, 확인 사진 outputs/real/hover_servo_last/
 집게 벌림·들기 높이는 chess_tidy와 같아야 합니다(--open 20, --lift 0.08 기본값).
 """
@@ -109,7 +110,7 @@ def measure_here(run, wrist, pl, r: str):
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=("empty", "star", "test"))
+    ap.add_argument("cmd", choices=("empty", "star", "test", "occ"))
     ap.add_argument("square", nargs="?", default="d4")
     ap.add_argument("--spots", choices=("board", "all"), default="board")
     ap.add_argument("--only", nargs="*", default=None)
@@ -235,6 +236,15 @@ def main() -> None:
                 run.pick(r)
             run.place(a.src)
             print(f"저장: {HS.CAL_FILE}")
+        elif a.cmd == "occ":
+            # 자리마다 위로 가서 손목으로 차 있는지(task 1·2의 '보고 놓기'와 같은 판단)
+            servo = HS.HoverServo.load()
+            for sp in [a.square] + (a.only or []):
+                occ, frac = servo.occupied(run, sp, wrist)
+                c, how = servo.for_spot(sp, pl)
+                state = "차 있음" if occ else ("비어 있음" if occ is not None else "판단 못 함")
+                print(f"  {sp}: {state} (바뀐 비율 {frac:.2f}, 기준 {servo.OCC_FRAC}, {how})  "
+                      f"사진: {HS.DEBUG_DIR / ('occ_' + sp + '.png')}")
         elif a.cmd == "test":
             servo = HS.HoverServo.load()
             if servo is None:
