@@ -134,6 +134,36 @@ def cell_px(strip: Strip, idx: int) -> np.ndarray:
     return cv2.perspectiveTransform(p, strip.H)[0, 0]
 
 
+def piece_in_cell(rgb: np.ndarray, strip: Strip, idx: int, radius_cells: float = 0.36) -> tuple[np.ndarray, np.ndarray] | None:
+    """삼각대 사진에서 칸 idx 근처에 놓인 말의 받침 중심을 격자 좌표(열 u, 행 v)로. 반환 (받침 격자 좌표, 칸 가운데 격자 좌표).
+    파란 띠 위에서 파랗지 않은 덩어리 중 칸 가까이 있는 것 → 가장 아래(카메라 쪽) 끝 = 받침 앞 끝 → 받침 반지름만큼 로봇 쪽."""
+    r, k = divmod(idx, 2)
+    cell = np.array([1 - k + 0.5, r + 0.5])
+    hsv = cv2.cvtColor(cv2.GaussianBlur(rgb, (5, 5), 0), cv2.COLOR_RGB2HSV)
+    blue = cv2.inRange(hsv, (90, 25, 60), (130, 255, 255)) > 0
+    Hs = hsv[..., 1].astype(int)
+    piece = (~blue) & (((Hs < 40) & (hsv[..., 2] > 110)) | (((hsv[..., 0] < 25) | (hsv[..., 0] > 160)) & (Hs > 80)))
+    hh, ww = piece.shape
+    ys, xs = np.mgrid[0:hh, 0:ww]
+    g = cv2.perspectiveTransform(np.stack([xs.ravel(), ys.ravel()], 1).reshape(-1, 1, 2).astype(np.float64),
+                                 np.linalg.inv(strip.H)).reshape(hh, ww, 2)
+    near = (np.abs(g[..., 0] - cell[0]) < 1.0) & (g[..., 1] > cell[1] - 1.6) & (g[..., 1] < cell[1] + 1.0)
+    m = (piece & near).astype(np.uint8)
+    m = cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((2, 2), np.uint8))
+    n, lab, st, _ = cv2.connectedComponentsWithStats(m, 8)
+    if n <= 1:
+        return None
+    kk = 1 + int(np.argmax(st[1:, cv2.CC_STAT_AREA]))
+    if st[kk, cv2.CC_STAT_AREA] < 15:
+        return None
+    py, px = np.nonzero(lab == kk)
+    gv = g[py, px]
+    # 카메라 쪽 = 행 v가 작은 쪽(행 0이 카메라 쪽 끝). 받침 앞 끝 = v가 가장 작은 화소들
+    front = gv[:, 1] <= np.percentile(gv[:, 1], 5)
+    base = np.array([float(np.median(gv[front, 0])), float(gv[front, 1].mean()) + radius_cells])
+    return base, cell
+
+
 def pixel_to_table(pose: V.CamPose, xy, z: float = -BOARD_THICK) -> np.ndarray:
     """사진 픽셀 → 판 좌표계(m)에서 높이 z 평면 위의 점."""
     R, _ = cv2.Rodrigues(pose.rvec)

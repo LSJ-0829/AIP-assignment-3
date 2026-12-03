@@ -54,7 +54,7 @@ def slot_target(name: str, res: dict, data: dict) -> tuple[str, tuple[float, flo
     return base, (float(d[0]), float(d[1])), target
 
 
-def star_slots(run, wrist, servo, res, data, slots, src) -> None:
+def star_slots(run, wrist, servo, res, data, slots, src, tasks=None) -> dict:
     """src 폰을 집어 계산한 칸마다 놓고(=그 칸 자세의 가운데) 들어 올려 손목으로 폰 위치(p_star)를 재 출발점 자세 이름으로 저장."""
     from chessbot import strip_servo as SS
     J = servo.cal.get("J_default") or (servo.cal.get("bins", {}).get("90") or {}).get("J")
@@ -62,6 +62,7 @@ def star_slots(run, wrist, servo, res, data, slots, src) -> None:
     if run.pick(src) < 1.05:
         raise SystemExit(f"{src}에서 폰을 못 집음")
     cur = src
+    placed_err: dict[str, list] = {}
     for name in slots:
         base, dxy, _ = set_slot(run, name, res, data)
         # 놓기 직전·직후 같은 자세(들기 높이)에서 찍어 비교: 달라진 곳 = 방금 놓은 폰(2026-12-04: 색만으로는 책상 반사광·
@@ -98,6 +99,21 @@ def star_slots(run, wrist, servo, res, data, slots, src) -> None:
             servo.save()
             print(f"  {name}(출발점 {base}): p_star {np.round(c, 1)} 넓이 {ar}")
         cv2.imwrite(str(SS.DEBUG_DIR / f"strip_star_{name}.png"), vis)
+        # 삼각대로 놓인 자리 재기: 대기 자세로 물러나 찍고, 폰 받침이 칸 가운데에서 몇 mm 벗어났는지(띠 격자 기준)
+        if tasks is not None:
+            vt = tasks.snap(f"star_{name}")
+            col, idx = ("w" if name.startswith("sw") else "b"), int(name[2:])
+            strips = S.find_strips(vt.rgb, vt.bv)
+            si = res["w_strip"] if col == "w" else 1 - res["w_strip"]
+            got = S.piece_in_cell(vt.rgb, strips[si], idx) if len(strips) == 2 else None
+            if got is None:
+                print(f"  {name}: 삼각대로 놓인 폰을 못 찾음")
+            else:
+                b, c = got
+                d = (b - c) * np.array([26.0, 26.0])  # 칸 약 26 mm
+                # 격자 열 u: 0 = 판 쪽 → +u = 바깥쪽, 행 v: + = 로봇 쪽
+                print(f"  {name}: 삼각대로 본 놓인 자리 = 칸 가운데에서 바깥쪽 {d[0]:+.1f} mm, 로봇 쪽 {d[1]:+.1f} mm")
+                placed_err[name] = d.tolist()
         run.preset[base] = dxy  # 놓은 그 자리(계산 위치)에서 다시 집기(zoff는 그대로)
         g = run.pick(base)
         cur = name
@@ -106,6 +122,7 @@ def star_slots(run, wrist, servo, res, data, slots, src) -> None:
     run.dxy, run.zoff = (0.0, 0.0), 0.0
     run.place(src)
     print(f"폰을 {src}에 돌려놓음. 저장: {servo.cal and 'outputs/real/hover_servo.json'}")
+    return placed_err
 
 
 def main() -> None:
@@ -147,7 +164,7 @@ def main() -> None:
     cfg = RealConfig.load()
     data = load_taught()
     tri = RemoteCamera(cfg.tripod_url)
-    wrist = RemoteCamera(cfg.wrist_url) if (a.align or a.view or a.star) else None
+    wrist = RemoteCamera(cfg.wrist_url)
     robot = RealRobot(cfg)
     servo = None
     if a.align or a.view or a.star:
@@ -167,7 +184,7 @@ def main() -> None:
         if "w" not in res:
             raise SystemExit("파란 띠 두 개를 찾지 못함(사진: " + str(t.out_dir) + ")")
         if a.star:
-            star_slots(run, wrist, servo, res, data, a.slots, a.src)
+            star_slots(run, wrist, servo, res, data, a.slots, a.src, tasks=t)
             run.dxy = (0.0, 0.0)
             run.go_look()
             return
@@ -200,7 +217,16 @@ def main() -> None:
                     print(f"  {name}: {'차 있음' if occ else ('비어 있음' if occ is not None else '판단 못 함')} ({how})")
                 SS.align(run, base, wrist, servo, a.align, tag=name)
             run.vertical(base, run.lift_of(base), a.dz)
-            time.sleep(1.5)
+            time.sleep(1.0)
+            # 내려간 상태 사진(손목·삼각대): 칸 가운데에 왔는지 사람·Claude가 확인
+            import cv2
+            from chessbot.real_io import REAL_DIR
+            out = REAL_DIR / "strip_goto"
+            out.mkdir(parents=True, exist_ok=True)
+            if wrist is not None:
+                cv2.imwrite(str(out / f"{name}_wrist.png"), cv2.cvtColor(wrist.grab(), cv2.COLOR_RGB2BGR))
+            cv2.imwrite(str(out / f"{name}_tripod.png"), cv2.cvtColor(tri.grab(), cv2.COLOR_RGB2BGR))
+            time.sleep(0.5)
             run.vertical(base, a.dz, run.lift_of(base))
         run.dxy, run.zoff = (0.0, 0.0), 0.0
         run.go_look()
