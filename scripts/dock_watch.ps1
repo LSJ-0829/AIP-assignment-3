@@ -46,6 +46,11 @@ while ($true) {
         try {
             $r = Invoke-RestMethod -Uri "http://$($HostIp):$($c.Port)/info" -TimeoutSec 3
             $age = [double]$r.frame_age_s
+            # 독 리셋 뒤 손목 카메라가 1280x720으로 열린 적 있음(2026-12-04): 보정이 모두 640x480 기준이라 다시 띄움
+            if ([int]$r.width -ne 640 -or [int]$r.height -ne 480) {
+                Write-Host "$(Get-Date -Format HH:mm:ss) $($c.Name) 카메라가 $($r.width)x$($r.height)로 열림 → 다시 띄움"
+                $age = $null
+            }
         } catch { }
         if ($null -eq $age -or $age -gt 0.3) { $c.Bad++ } else { $c.Bad = 0 }
         if ($c.Bad -ge 2) { Restart-Cam $c; $c.Bad = -3 }  # 다시 띄운 뒤 잠깐(9초)은 지켜봄
