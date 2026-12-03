@@ -197,7 +197,7 @@ def main() -> None:
         from taught_pick import make_look_locator
         look_loc, extra_cam = make_look_locator(cfg, data)
         extra_cam.close()  # 손목 카메라는 위에서 연 것을 씀
-        run.servo = None  # 방법 A만 씀
+        # 판 칸은 방법 A(대기 사진 오프셋, preset)가 우선. 보관·인계 자리처럼 대기 사진에 안 보이는 곳은 방법 B(칸 위 손목 맞춤)
     try:
         robot.move_slowly(np.array([*np.radians(real_look_deg()), run.g]), deg_per_s=12)
         run.q = robot.read_q()[:5]
