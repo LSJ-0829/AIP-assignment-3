@@ -30,7 +30,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from chessbot.env import LOOK_DEG  # noqa: E402
-from chessbot.real_io import RealConfig, RealRobot, real_look_deg  # noqa: E402
+from chessbot.real_io import RealConfig, RealRobot, real_look_deg, real_look_grip_pct  # noqa: E402
 from chessbot.taught import BOARD_H, ORDER, TAUGHT_FILE, TaughtPlanner, is_square, load_taught  # noqa: E402
 
 DT = 0.02
@@ -112,10 +112,15 @@ class Runner:
         self.joint_move(q_h)
         self.where = (sq, self.lift_of(sq))
 
-    def go_look(self) -> None:
+    def go_look(self, open_grip: bool = True) -> None:
+        """대기·사진 자세로. open_grip: 저장된 집게 벌림(config/look_pose.json grip_pct)으로 벌려 손목 카메라 시야 확보
+        (말을 들고 있을 수 있는 escape에서는 벌리지 않음)."""
         q_look = np.radians(np.array(real_look_deg()))
         self.joint_move(q_look, deg_s=min(self.a.joint_speed, 15.0))
         self.where = None
+        pct = real_look_grip_pct()
+        if open_grip and pct is not None:
+            self.grip(pct, 0.5)
 
     def escape(self) -> None:
         """중단 시: 칸 위에 내려가 있으면 곧게 올린 뒤 대기 자세로."""
@@ -126,7 +131,7 @@ class Runner:
             p_t = self.pl.tip(sq)[0]
             dz_now = float(np.clip(p_now[2] - p_t[2] - self.a.grasp_dz, 0.0, self.lift_of(sq)))
             self.vertical(sq, dz_now, self.lift_of(sq))
-        self.go_look()
+        self.go_look(open_grip=False)  # 말을 들고 있을 수 있음
 
     # ---- 동작
     def check(self, sq: str) -> None:

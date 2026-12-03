@@ -4,7 +4,8 @@
     python scripts/look_teach.py
 키(Enter 없이):
     f        팔 힘 빼기(먼저 팔을 손으로 잡을 것: 묻고 Enter로 확인). 집게는 힘 유지
-    스페이스  지금 자세에서 힘 주고 그 자세를 config/look_pose.json에 저장(chess_tidy 시작·사진 자세)
+    o / c    집게 10씩 벌리기 / 닫기(0~100). 손목 카메라 아래쪽을 집게가 가리지 않게 벌림
+    스페이스  지금 자세에서 힘 주고 그 자세와 집게 벌림을 config/look_pose.json에 저장(chess_tidy 시작·사진 자세)
     q        끝(힘 준 채로 끝냄: 팔이 떨어지지 않음)
 힘을 뺀 동안 1초마다: 관절 각, 손목에 판 꼭짓점(7x7)이 보이는지, 삼각대가 판을 찾는지(팔이 가리면 못 찾음).
 저장할 때 사진: outputs/real/look_wrist.png, look_tripod.png
@@ -69,6 +70,7 @@ def main() -> None:
     fd = sys.stdin.fileno()
     old = termios.tcgetattr(fd)
     free = False
+    grip = float(robot.robot.bus.sync_read("Present_Position", ["gripper"])["gripper"])
     try:
         while True:
             tty.setcbreak(fd)
@@ -88,6 +90,11 @@ def main() -> None:
                     hold(robot)
                 print("\n끝(힘 준 채로)")
                 break
+            if key in ("o", "c"):
+                grip = float(np.clip(grip + (10.0 if key == "o" else -10.0), 0.0, 100.0))
+                robot.robot.bus.sync_write("Goal_Position", {"gripper": grip})
+                print(f"\n집게 {grip:.0f}")
+                continue
             if key == "f" and not free:
                 input("\n팔을 손으로 잡았으면 Enter → 힘 뺌 ")
                 robot.robot.bus.disable_torque(ARM)
@@ -100,11 +107,11 @@ def main() -> None:
                 time.sleep(0.5)
                 q, line = status(robot, tri, wr)
                 deg = [round(float(d), 2) for d in np.degrees(q[:5])]
-                LOOK_POSE_FILE.write_text(json.dumps({"look_deg": deg, "note": "scripts/look_teach.py"}, indent=1),
-                                          encoding="utf-8")
+                LOOK_POSE_FILE.write_text(json.dumps({"look_deg": deg, "grip_pct": round(grip, 1),
+                                                      "note": "scripts/look_teach.py"}, indent=1), encoding="utf-8")
                 cv2.imwrite(str(REAL_DIR / "look_wrist.png"), cv2.cvtColor(wr.grab(), cv2.COLOR_RGB2BGR))
                 cv2.imwrite(str(REAL_DIR / "look_tripod.png"), cv2.cvtColor(tri.grab(), cv2.COLOR_RGB2BGR))
-                print(f"\n힘 줌, 저장: {deg}\n  {line}\n  다시 맞추려면 f, 끝내려면 q")
+                print(f"\n힘 줌, 저장: {deg} 집게 {grip:.0f}\n  {line}\n  다시 맞추려면 f, 끝내려면 q")
     except KeyboardInterrupt:
         termios.tcsetattr(fd, termios.TCSADRAIN, old)
         if free:

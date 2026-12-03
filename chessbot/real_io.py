@@ -39,6 +39,14 @@ def real_look_deg() -> tuple[float, ...]:
     return tuple(LOOK_DEG)
 
 
+def real_look_grip_pct() -> float | None:
+    """대기·사진 자세의 집게 벌림(lerobot 0~100). 손목 카메라 시야를 집게가 가리지 않게 벌림. 없으면 None(그대로 둠)."""
+    if LOOK_POSE_FILE.exists():
+        v = json.loads(LOOK_POSE_FILE.read_text(encoding="utf-8")).get("grip_pct")
+        return None if v is None else float(v)
+    return None
+
+
 @dataclass
 class RealConfig:
     port: str = "/dev/ttyACM0"

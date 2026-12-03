@@ -43,7 +43,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from chessbot import real_tasks as T  # noqa: E402
 from chessbot.env import LOOK_DEG  # noqa: E402
-from chessbot.real_io import RealConfig, RealRobot, RemoteCamera, real_look_deg  # noqa: E402
+from chessbot.real_io import RealConfig, RealRobot, RemoteCamera, real_look_deg, real_look_grip_pct  # noqa: E402
 from chessbot.taught import HAND, N_SLOTS, SPOTS, TaughtPlanner, is_square, load_taught  # noqa: E402
 from chessbot.wrist_check import REF_SQUARES, WristGripChecker, ref_path  # noqa: E402
 from taught_pick import Runner  # noqa: E402
@@ -155,6 +155,8 @@ def main() -> None:
     try:
         robot.move_slowly(np.array([*np.radians(real_look_deg()), run.g]), deg_per_s=12)
         run.q = robot.read_q()[:5]
+        if real_look_grip_pct() is not None:
+            run.grip(real_look_grip_pct(), 0.5)  # 손목 카메라 시야를 집게가 가리지 않게
         print(__doc__.split("입력:")[1].split("각 태스크")[0])
         if wrist is not None:
             print("손목 확인:", "켬" if WristGripChecker().ready else "꺼짐(빈손 기준 사진 없음: 'w')")
