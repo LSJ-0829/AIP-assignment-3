@@ -168,6 +168,8 @@ def main() -> None:
     ap.add_argument("--check-dz", type=float, default=0.01)
     ap.add_argument("--grasp-dz", type=float, default=0.0)
     ap.add_argument("--wait", type=float, default=120.0, help="태스크 1: 말이 놓이길 기다리는 시간(초)")
+    ap.add_argument("--look-offset", action="store_true",
+                    help="방법 A: 대기 자세 손목 사진으로 받침이 칸 가운데서 벗어난 만큼 옮겨 집음(칸 위 손목 맞춤 대신)")
     a = ap.parse_args()
 
     cfg = RealConfig.load()
@@ -188,6 +190,12 @@ def main() -> None:
     run = Runner(robot, TaughtPlanner(data, robot.adapter, cfg.joint_offsets_deg), a)
     if wrist is not None:
         run.servo, run.wrist = HoverServo.load(), wrist  # 집기 직전 손목으로 실제 기물 위치에 맞춤
+    look_loc = None
+    if a.look_offset and wrist is not None:
+        from taught_pick import make_look_locator
+        look_loc, extra_cam = make_look_locator(cfg, data)
+        extra_cam.close()  # 손목 카메라는 위에서 연 것을 씀
+        run.servo = None  # 방법 A만 씀
     try:
         robot.move_slowly(np.array([*np.radians(real_look_deg()), run.g]), deg_per_s=12)
         run.q = robot.read_q()[:5]
@@ -233,6 +241,7 @@ def main() -> None:
                     run.go_look()
                     continue
                 tasks = T.RealTasks(run, tri, data, name, wrist=wrist)
+                tasks.look_locator = look_loc
                 if name == "wrist":
                     if not is_square(rest[0]):
                         print("  예: w e2  (판 위 말이 있는 칸)")

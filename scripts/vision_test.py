@@ -75,6 +75,18 @@ def main() -> None:
 
     print("삼각대:", tri or "없음")
     print("손목  :", wr or "없음", "" if shift is None else f"(꼭짓점 어긋남 {shift:.1f} px)")
+    # 방법 A: 받침이 칸 가운데서 벗어난 만큼(mm, 판 방향: +오른쪽 = h파일 쪽, +앞 = 8랭크 쪽)
+    from chessbot.look_offset import LookLocator
+    from chessbot.real_io import real_look_deg
+    from chessbot.taught import load_taught
+    loc = LookLocator(wb, wemp, load_taught(), real_look_deg())
+    offs = loc.locate(w, list(wr))
+    for sq in sorted(offs, key=lambda s: (s[1], s[0])):
+        o = offs[sq]
+        d_mm = o["d_uv"] * np.array([27.0, 25.0])  # 칸 폭(파일 27 mm, 랭크 25 mm)
+        print(f"    {sq}: 받침 칸 가운데서 오른쪽 {d_mm[0]:+5.1f} mm, 앞 {d_mm[1]:+5.1f} mm"
+              f"  → 로봇 xy {np.round(o['dxy'] * 1000, 1)} mm{'' if o['ok'] else ' (한도 넘음)'}")
+    print(f"    (카메라 바로 아래 점: 판 좌표 {np.round(loc.nadir_uv, 2)})")
     both = sorted(set(tri) | set(wr), key=lambda s: (s[1], s[0]))
     print("합침  :", {s: (wr.get(s) or tri.get(s)) for s in both})
     if a.truth:

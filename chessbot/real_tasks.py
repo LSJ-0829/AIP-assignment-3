@@ -152,6 +152,8 @@ class RealTasks:
         self.wrist_empty = None
         if self.wrist_board is not None and WB.EMPTY_FILE.exists():
             self.wrist_empty = cv2.cvtColor(cv2.imread(str(WB.EMPTY_FILE)), cv2.COLOR_BGR2RGB)
+        self.look_locator = None  # chess_tidy --look-offset 이면 넣음
+        self.look_offsets: dict[str, dict] = {}
         STOP.unlink(missing_ok=True)
 
     # ---- 로봇 좌표 → 판 좌표계(카메라 투영용)
@@ -220,6 +222,9 @@ class RealTasks:
             self.log.add(step="snap", warn=f"손목 카메라 오류: {exc}")
             return pieces
         wp, wfg = WB.detect(w, self.wrist_board, self.wrist_empty)
+        if self.look_locator is not None:
+            # 방법 A: 받침이 칸 가운데서 벗어난 만큼을 재 두고 집을 때 그만큼 옮김(chessbot.look_offset)
+            self.look_offsets = {sq: o for sq, o in self.look_locator.locate(w, [p.square for p in wp]).items() if o["ok"]}
         tri = {p.square: p.color for p in pieces}
         wr = {p.square: p.color for p in wp}
         if stem is not None:
@@ -310,6 +315,8 @@ class RealTasks:
         """src → dst. 집은 직후 손목 카메라로 쥐었는지 확인(빈손이면 놓으러 가지 않고 다시 집기),
         놓은 뒤 삼각대 사진으로 dst에 기물이 있는지 확인, 없고 src에 남아 있으면 다시 집기."""
         for attempt in range(1 + self.max_retry):
+            if src in self.look_offsets:
+                self.run.preset[src] = tuple(self.look_offsets[src]["dxy"])
             self.run.pick(src)
             g = self.wrist_held(f"{label}_{src}_try{attempt}")
             if g is not None:

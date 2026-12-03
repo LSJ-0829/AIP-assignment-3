@@ -51,6 +51,7 @@ class Runner:
         self.wrist = None
         self.dxy = (0.0, 0.0)  # 지금 자리에서 기록 자세로부터 수평으로 옮긴 양(월드 m)
         self.last_offset = (0.0, 0.0)
+        self.preset: dict[str, tuple[float, float]] = {}  # 대기 자세 사진으로 미리 잰 오프셋(chessbot.look_offset, 방법 A)
 
     def pct_to_angle(self, pct: float) -> float:
         ad = self.r.adapter
@@ -156,10 +157,11 @@ class Runner:
     def pick(self, src: str) -> float:
         """src 자리의 기물을 집어 들어 올림. 반환: 2 cm 든 뒤 그리퍼 값.
         servo·wrist가 있으면 내려가기 전에 손목 카메라로 실제 기물 위치에 손을 맞춤(chessbot.hover_servo)."""
-        self.dxy = (0.0, 0.0)
+        pre = self.preset.pop(src, None)
+        self.dxy = (0.0, 0.0) if pre is None else (float(pre[0]), float(pre[1]))
         self.go_hover(src)
         self.grip(self.a.open, 0.6)
-        if self.servo is not None and self.wrist is not None:
+        if pre is None and self.servo is not None and self.wrist is not None:
             try:
                 self.servo.align(self, src, self.wrist)
             except Exception as exc:  # 맞춤이 실패해도 기록 자세로 집기는 계속
@@ -200,6 +202,40 @@ class Runner:
         self.place(dst)
 
 
+def make_look_locator(cfg, data):
+    """(LookLocator, 손목 카메라). 손목 판 보정(wrist_board.json·빈 판 사진)이 있어야 함."""
+    import cv2
+    from chessbot import wrist_board as WB
+    from chessbot.look_offset import LookLocator
+    from chessbot.real_io import RemoteCamera
+    wb = WB.WristBoard.load()
+    if wb is None or not WB.EMPTY_FILE.exists():
+        raise SystemExit("손목 판 보정이 없음(outputs/real/wrist_board.json, wrist_board_empty.png)")
+    empty = cv2.cvtColor(cv2.imread(str(WB.EMPTY_FILE)), cv2.COLOR_BGR2RGB)
+    return LookLocator(wb, empty, data, real_look_deg()), RemoteCamera(cfg.wrist_url)
+
+
+def look_preset(run, look, src: str) -> None:
+    """대기 자세로 가서 손목 사진을 찍고 src 받침의 오프셋을 run.preset에 넣음."""
+    loc, wrist = look
+    run.dxy = (0.0, 0.0)
+    run.go_look()
+    time.sleep(0.8)
+    frames = []
+    for _ in range(3):
+        frames.append(wrist.grab())
+        time.sleep(0.1)
+    rgb = np.median(np.stack(frames), axis=0).astype(np.uint8)
+    r = loc.locate(rgb, [src]).get(src)
+    if r is None:
+        print(f"  [대기 사진] {src}: 받침을 못 찾음 → 기록 자세로")
+    elif not r["ok"]:
+        print(f"  [대기 사진] {src}: {np.round(r['dxy'] * 1000, 1)} mm(한도 넘음) → 기록 자세로")
+    else:
+        run.preset[src] = tuple(r["dxy"])
+        print(f"  [대기 사진] {src}: 받침이 칸 가운데서 {np.round(r['dxy'] * 1000, 1)} mm → 그만큼 옮겨 집음")
+
+
 def cmd_list(planner: TaughtPlanner | None, data: dict, lift: float, path: Path = TAUGHT_FILE) -> None:
     have = data["squares"]
     print(f"기록 {len(have)}/64칸 ({path})")
@@ -235,6 +271,8 @@ def main() -> None:
     ap.add_argument("--grasp-dz", type=float, default=0.0)
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--file", type=Path, default=TAUGHT_FILE)
+    ap.add_argument("--look", action="store_true",
+                    help="집기 전 대기 자세 손목 사진으로 받침이 칸 가운데서 벗어난 만큼 옮겨 집음(방법 A, chessbot.look_offset)")
     ap.add_argument("--servo", action="store_true",
                     help="집기 직전 손목 카메라로 실제 기물 위치에 맞춤(chess_tidy와 같음, outputs/real/hover_servo.json)")
     a = ap.parse_args()
@@ -265,11 +303,15 @@ def main() -> None:
     planner = TaughtPlanner(data, robot.adapter, cfg.joint_offsets_deg)
     run = Runner(robot, planner, a)
     wrist = None
+    look = None
+    if a.look and not a.dry_run:
+        look = make_look_locator(cfg, data)
+        wrist = look[1]
     if a.servo and not a.dry_run:
         from chessbot.hover_servo import HoverServo
         from chessbot.real_io import RemoteCamera
         run.servo = HoverServo.load()
-        wrist = run.wrist = RemoteCamera(cfg.wrist_url)
+        wrist = run.wrist = wrist or RemoteCamera(cfg.wrist_url)
         print("손목 맞춤:", "켬" if run.servo else "보정 파일 없음(hover_servo_cal.py)")
     ok = False
     try:
@@ -278,6 +320,8 @@ def main() -> None:
                 run.check(sq)
         else:
             for src, dst in zip(sqs[0::2], sqs[1::2]):
+                if look is not None:
+                    look_preset(run, look, src)
                 run.move(src, dst)
         run.go_look()
         ok = True
