@@ -124,13 +124,14 @@ class ChessLayout:
     # 판 위치: 실물에서 집게 끝을 칸 영역 네 꼭짓점에 손으로 대어 잰 값(2026-12-01, scripts/teach_corners.py).
     # 판을 로봇 쪽으로 옮기기 전·후 두 번(8점)을 함께 맞춰 관절 영점·집게 길이·판 위치를 정함(잔차 RMS 4 mm).
     # 칸 영역 로봇 쪽 모서리 x = 12.9 cm. 판이 0.9도 돌아 있음(배치에는 반영 안 함, 끝 칸에서 약 1.6 mm).
-    board_x: tuple[float, float] = (0.1152, 0.3512)
-    board_y: tuple[float, float] = (-0.1324, 0.1326)
+    board_x: tuple[float, float] = (0.1178, 0.3538)
+    board_y: tuple[float, float] = (-0.1249, 0.1401)
     board_h: float = 0.025  # 판 두께(실측 2.5 cm)
-    grid_x0: float = 0.1292  # 8x8 칸 영역의 로봇 쪽 모서리 x
-    grid_y0: float = -0.1079  # 8x8 칸 영역의 -y 쪽 모서리 y (g5 집기 시험에서 5 mm 보정)
-    rank1_far: bool = True  # True: 1랭크가 로봇에서 먼 쪽(카메라 쪽)
-    file_a_negy: bool = True  # True: a파일이 -y(로봇 오른쪽)
+    grid_x0: float = 0.1318  # 8x8 칸 영역의 로봇 쪽 모서리 x
+    grid_y0: float = -0.1004  # 8x8 칸 영역의 -y 쪽 모서리 y (2026-12-03 네 모서리 역산)
+    board_yaw: float = 0.0679  # 판 회전(rad, +3.89도, grid_center 기준)
+    rank1_far: bool = False  # False: 1랭크가 로봇 쪽(가까운 쪽), 8랭크가 카메라 쪽
+    file_a_negy: bool = False  # False: a파일이 +y(로봇 왼쪽), h파일이 -y(로봇 오른쪽)
     start_on_files: bool = True  # 시작 배치가 파일 방향(백 h·g파일, 흑 a·b파일). False면 표준(1·2랭크 / 8·7랭크)
     slot_pitch: float = 0.026
     slot_x0: float = 0.0652  # 보관 줄 0번 칸 중심 x (판과 함께 옮김, 실물 위치는 아직 미정)
@@ -150,6 +151,26 @@ class ChessLayout:
     park_x: float = -0.45  # 쓰지 않는 기물을 둘 곳(카메라 밖, 팔이 가지 않는 로봇 뒤)
 
     # --- 칸·보관 자리 좌표 ---
+    @property
+    def grid_center(self) -> tuple[float, float]:
+        return (self.grid_x0 + 4 * self.square_x, self.grid_y0 + 4 * self.square_y)
+
+    def board_to_world(self, x: float, y: float) -> tuple[float, float]:
+        if self.board_yaw == 0.0:
+            return x, y
+        cx, cy = self.grid_center
+        c, s = math.cos(self.board_yaw), math.sin(self.board_yaw)
+        dx, dy = x - cx, y - cy
+        return (cx + c * dx - s * dy, cy + s * dx + c * dy)
+
+    def world_to_board(self, x: float, y: float) -> tuple[float, float]:
+        if self.board_yaw == 0.0:
+            return x, y
+        cx, cy = self.grid_center
+        c, s = math.cos(self.board_yaw), math.sin(self.board_yaw)
+        dx, dy = x - cx, y - cy
+        return (cx + c * dx + s * dy, cy - s * dx + c * dy)
+
     def _ij(self, sq: str) -> tuple[int, int]:
         """칸 이름 → (x 방향 칸 번호 0..7, y 방향 칸 번호 0..7)."""
         f = "abcdefgh".index(sq[0])
@@ -158,7 +179,8 @@ class ChessLayout:
 
     def square_xy(self, sq: str) -> tuple[float, float]:
         i, j = self._ij(sq)
-        return (self.grid_x0 + self.square_x * (i + 0.5), self.grid_y0 + self.square_y * (j + 0.5))
+        return self.board_to_world(self.grid_x0 + self.square_x * (i + 0.5),
+                                   self.grid_y0 + self.square_y * (j + 0.5))
 
     @property
     def grid_x1(self) -> float:
@@ -172,6 +194,7 @@ class ChessLayout:
         return [f + str(r) for r in range(1, 9) for f in "abcdefgh"]
 
     def xy_to_square(self, x: float, y: float) -> str | None:
+        x, y = self.world_to_board(x, y)
         i = math.floor((x - self.grid_x0) / self.square_x)
         j = math.floor((y - self.grid_y0) / self.square_y)
         if not (0 <= i < 8 and 0 <= j < 8):
@@ -190,6 +213,7 @@ class ChessLayout:
         return (self.slot_x0 + self.slot_pitch * i, y)
 
     def on_board(self, x: float, y: float, margin: float = 0.0) -> bool:
+        x, y = self.world_to_board(x, y)
         return (self.board_x[0] - margin <= x <= self.board_x[1] + margin
                 and self.board_y[0] - margin <= y <= self.board_y[1] + margin)
 
@@ -260,18 +284,17 @@ def build_scene_xml(robot_xml_path: str, scene_option_xml: str, layout: ChessLay
     L = layout
     parts: list[str] = []
     # 체스판: 받침 + 칸 64개(보이기만, 충돌은 받침 윗면)
-    bx = (L.board_x[0] + L.board_x[1]) / 2
-    by = (L.board_y[0] + L.board_y[1]) / 2
+    bx, by = L.board_to_world((L.board_x[0] + L.board_x[1]) / 2, (L.board_y[0] + L.board_y[1]) / 2)
     hx = (L.board_x[1] - L.board_x[0]) / 2
     hy = (L.board_y[1] - L.board_y[0]) / 2
     parts.append(f'<geom name="board" type="box" size="{hx} {hy} {L.board_h / 2}" pos="{bx} {by} {L.board_h / 2}" '
-                 f'rgba="0.30 0.36 0.33 1" friction="0.6 0.005 0.0001"/>')
+                 f'euler="0 0 {L.board_yaw:.6f}" rgba="0.30 0.36 0.33 1" friction="0.6 0.005 0.0001"/>')
     for sq in L.all_squares():
         x, y = L.square_xy(sq)
         f, r = "abcdefgh".index(sq[0]), int(sq[1]) - 1
         rgba = DARK_SQ if (f + r) % 2 == 0 else LIGHT_SQ  # a1 = 어두운 칸
         parts.append(f'<geom type="box" size="{L.square_x / 2} {L.square_y / 2} 0.0002" pos="{x} {y} {L.board_h + 0.0002}" '
-                     f'rgba="{rgba}" contype="0" conaffinity="0"/>')
+                     f'euler="0 0 {L.board_yaw:.6f}" rgba="{rgba}" contype="0" conaffinity="0"/>')
     # 보관 타일(흑·백 각 16칸)과 인계 타일
     th = L.tile_h / 2
     for c in COLORS:

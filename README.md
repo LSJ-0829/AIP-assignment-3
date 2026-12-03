@@ -52,15 +52,21 @@ code/
 │   ├── perception.py   상공 RGB + 빈 작업대 사진 → 기물 위치·색(흰/주황)·종류(선형 분류기)
 │   ├── policy.py       집기·놓기 스킬 + 태스크별 상태 기계 (v2 기본, v1 = 초안 계획)
 │   ├── rollout.py      에피소드 실행·요약
-│   └── real_adapter.py (보류, 초안) 시뮬레이션 관절값 ↔ lerobot 관절값. 그리퍼·shoulder_lift 수리 후 다시 캘리브레이션하고 마무리
+│   ├── real_adapter.py 시뮬레이션 관절값 ↔ lerobot 관절값
+│   ├── taught.py       실물: 가르친 집기 자세(97개 자리) 읽기·수직 이동 IK
+│   ├── board_vision.py 실물: 삼각대 사진 → 판 격자, 기물 칸·색, 판 밖 자리 검사
+│   └── real_tasks.py   실물: 태스크 1·2·3(sort/clear/setup) 수행·판정
 ├── scripts/
 │   ├── evaluate.py        여러 seed 병렬 평가 → outputs/eval_*.json
 │   ├── record_rollout.py  작동 영상(전체 시점 + 상공 카메라 인식 표시 + 자막)
 │   ├── train_kind_classifier.py  종류 분류기 학습 + RGB 인식 점검 → models/kind_classifier.npz
-│   └── draw_layout.py     작업대 배치 그림 → docs/layout.png
+│   ├── draw_layout.py     작업대 배치 그림 → docs/layout.png
+│   ├── chess_tidy.py      실물: 번호(1/2/3) 입력으로 태스크 실행(계속 입력 대기)
+│   └── teach_teleop.py    실물: 리더 암 텔레옵으로 97개 집기 자세 기록
 ├── models/kind_classifier.npz   기물 종류 분류기(시뮬레이션 사진 학습)
 ├── docs/layout.md, layout.png   작업대·기물 배치와 태스크별 시작 배치
-├── calibration/follower.json  팀 로봇 캘리브레이션(2026-11-28 받음, 그리퍼·shoulder_lift 수리 전 값)
+├── calibration/follower.json, leader.json  실물 로봇·리더 암 lerobot 보정(2026-12-03 사용 중인 값)
+├── docs/real_robot.md  실물 실행·다른 컴퓨터에서 이어서 하기
 └── outputs/
     ├── eval_*.json  태스크·인식·정책별 평가 결과(seed 0~4)
     ├── kind_classifier_report.txt  분류기 학습·RGB 인식 점검 결과
@@ -169,6 +175,9 @@ v1(`v1_params()`) = 중간발표 초안 계획 그대로(집게 방향 고정, �
 | b1·c1에서 빈손(쥐었는데 손가락이 다 닫힘) | 손목 카메라 받침이 로봇 어깨에 닿아 팔이 3 cm 위에서 멈춤(자기 충돌) | roll 후보 4개 중 자기 충돌 없는 것 선택(정책 쪽 충돌 검사) |
 
 ## 8. 실물로 옮길 때 남은 일
+
+> 2026-12-03: 실물 태스크 1·2·3 실행 코드와 다른 컴퓨터로 옮기는 방법은 **`docs/real_robot.md`**.
+> 아래는 처음(시뮬레이션만 있을 때) 적은 목록입니다.
 
 - 관절 어댑터(`chessbot/real_adapter.py`, 초안): 그리퍼와 shoulder_lift를 고친 뒤 다시 캘리브레이션하면 그 파일로
   마무리합니다. 지금 파일은 그리퍼 범위가 6 tick(2042~2048)뿐이라 쓸 수 없습니다. V자 그리퍼의 모터값 ↔ 집게 각도·벌림과 쥐는 힘도 실측 필요.

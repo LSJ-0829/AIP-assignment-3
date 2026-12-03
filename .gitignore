@@ -2,5 +2,19 @@ __pycache__/
 *.pyc
 outputs/parallel_gripper_backup/
 outputs/videos/parallel_gripper_backup/
-outputs/real/
+# 실물 실행 사진·기록은 올리지 않음. 다른 컴퓨터에서 이어 하는 데 필요한 기준 파일만 올림
+outputs/real/*
+!outputs/real/board_empty.png
+!outputs/real/board_empty_corners.npy
+!outputs/real/spots_empty.png
+!outputs/real/spots_empty_corners.npy
+!outputs/real/storage_state.json
+!outputs/real/background.png
+!outputs/real/camera.json
+!outputs/real/board_corners.json
+!outputs/real/teach_board.json
+!outputs/real/teach_corners.json
+!outputs/real/teach_fit.json
+!outputs/real/teach_joint_fit.json
+!outputs/real/wrist_servo.json
 MUJOCO_LOG.TXT

@@ -153,3 +153,22 @@ python scripts/pick_test.py d2 P --color b --to a2 --locate                     
 - 데이터: 리더 팔 원격 조작(`lerobot-record`)으로 '이 칸의 이 말을 집어 저 칸에 놓기' 시연을 모음. 지금 정책은
   어느 말을 어디로 옮길지 정하고(인식·계획), 집기·놓기 동작만 VLA에 맡기는 방식도 고려.
 - 결정 전 확인할 것: 필요한 시연 수와 수집 시간, 학습 환경(GPU), 마감(12/8 최종 발표·12/13 제출)까지의 일정.
+
+## 10. 2026-12-03 추가: 64칸 집기 자세 직접 가르치기
+
+네 모서리로 판 위치를 맞춘 뒤 d4 집기에서 위치가 맞지 않아, 칸마다 실물 팔을 손으로 맞춰 관절값을 기록하고 그대로
+쓰는 방식을 추가했습니다(배치 좌표 → IK 대신). 기구학은 '기록 자세에서 곧게 위로' 같은 상대 이동에만 씁니다
+(위치 우선 IK, 손목이 한계에 닿으면 기울기를 조금 바꿈).
+
+```bash
+python scripts/teach_squares.py              # a1, b1, ..., h1, a2, ..., h8 순서로 기록(이어서 하기 가능)
+python scripts/teach_squares.py --squares d4 # 한 칸만 다시
+python scripts/taught_pick.py list           # 기록 현황·손끝 위치·들기 경로 점검(로봇 안 씀)
+python scripts/taught_pick.py check d4       # 기록 자세 1 cm 위까지 내려가 보기(쥐지 않음)
+python scripts/taught_pick.py move d4 e5     # 집어 옮기기
+```
+
+- 기록 파일: `config/taught_squares.json`(lerobot 관절값 raw + 모델 각 + 손끝 위치). 한 칸마다 바로 저장.
+- 가르치는 자세 = 벌린 집게(기본 20) 사이 한가운데에 폰 몸통, 쥘 높이, 집게 끝은 판에 닿지 않게.
+- 종류마다 쥐는 높이가 다르면 `--grasp-dz`(m)로 기록 자세보다 위/아래에서 쥠.
+- 코드: `chessbot/taught.py`(읽기·경로), `scripts/teach_squares.py`(기록), `scripts/taught_pick.py`(실행).

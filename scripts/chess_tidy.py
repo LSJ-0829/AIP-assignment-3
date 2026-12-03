@@ -1,0 +1,186 @@
+"""체스 정리 로봇: 한 번 실행해 두고 번호를 입력하면 그 태스크를 수행합니다.
+
+    conda activate lerobot
+    cd code
+    # (Windows) 삼각대 카메라 서버: python scripts/windows_camera_server.py --index 2 --port 8765
+    python scripts/chess_tidy.py
+
+입력:
+    1      태스크 1(sort): 인계 자리(흰 상자 위)에 놓인 잡힌 말을 색에 맞게 sw(흰)/sb(주황) 보관 줄로.
+           '1 3' = 3개 연속으로 기다리며 정리. 말이 놓이길 최대 120초 기다림.
+    2      태스크 2(clear): 판 위 모든 말을 색에 맞게 sw/sb 보관 줄로.
+    3      태스크 3(setup): 보관 줄의 모든 말을 종류를 판별해 시작 칸으로.
+    l      지금 상태 보기(판 위 말, 인계 자리, 보관 줄 기록)
+    c R    종류 보정: 인계 자리에 그 종류 말(K Q R B N P)을 세워 두고 입력(태스크 3 전에 종류마다 1~2번)
+    s      보관 줄 기록 보기 / 's empty' = 모두 비었다고 기록(손으로 치운 뒤)
+    e      빈 자리 기준 사진 다시 찍기(보관·인계 자리를 모두 비우고; 삼각대를 옮겼을 때)
+
+입력을 계속 기다립니다. 끄기: 입력 대기 중 Ctrl+C (대기 자세로 돌아간 뒤 종료).
+동작 중 Ctrl+C: 그 태스크만 멈추고(말을 들고 있으면 들어 올린 채) 대기 자세로 돌아와 다시 입력을 기다립니다.
+각 태스크 기록: outputs/real/task_<태스크>_<시각>/log.json + 사진.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "scripts"))
+
+from chessbot import real_tasks as T  # noqa: E402
+from chessbot.env import LOOK_DEG  # noqa: E402
+from chessbot.real_io import RealConfig, RealRobot, RemoteCamera  # noqa: E402
+from chessbot.taught import HAND, N_SLOTS, SPOTS, TaughtPlanner, load_taught  # noqa: E402
+from taught_pick import Runner  # noqa: E402
+
+NAMES = {"1": "sort", "2": "clear", "3": "setup"}
+
+
+def show_storage() -> None:
+    st = T.load_state()
+    for c, name in (("w", "sw 흰  "), ("b", "sb 주황")):
+        print(f"  {name}: " + " ".join("■" if v else "·" for v in st[c]) + f"  ({sum(v is not None for v in st[c])}개)")
+
+
+def print_summary(s: dict) -> None:
+    keys = [k for k in s if k not in ("results", "board_before", "board_after")]
+    print("\n결과: " + ("성공" if s.get("success") else "실패"))
+    for k in keys:
+        if k not in ("task", "success"):
+            print(f"  {k}: {s[k]}")
+    for r in s.get("results", []):
+        print("   ", r)
+
+
+def calibrate(tasks: T.RealTasks, kind: str, color: str | None) -> None:
+    m, _ = tasks.measure_hand(n=5)
+    if not m.present:
+        print(f"  인계 자리에 말이 보이지 않습니다(사진: {tasks.out_dir})")
+        return
+    col = color or m.color
+    d = json.loads(T.KINDS_FILE.read_text(encoding="utf-8")) if T.KINDS_FILE.exists() else {}
+    e = d.setdefault(col, {}).setdefault(kind, {"samples": []})
+    e["samples"].append([round(m.height_mm, 1), round(m.width_mm, 1)])
+    arr = np.array(e["samples"], float)
+    e.update(h=round(float(arr[:, 0].mean()), 1), w=round(float(arr[:, 1].mean()), 1),
+             h_sd=round(float(arr[:, 0].std()), 2), w_sd=round(float(arr[:, 1].std()), 2))
+    T.KINDS_FILE.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(f"  {col} {kind}: 높이 {m.height_mm:.1f} mm, 폭 {m.width_mm:.1f} mm (누적 {len(arr)}번)")
+    print("  종류별 평균 높이:", {k: v["h"] for k, v in sorted(d[col].items(), key=lambda kv: kv[1]["h"])})
+
+
+def look(tasks: T.RealTasks, data: dict) -> None:
+    v = tasks.snap("look")
+    print("  판 위:", v.on_board() or "없음")
+    s = tasks.see(v, HAND)
+    print(f"  인계 자리: {'있음 ' + (s.color or '') + f' 높이 {s.height_mm:.0f} mm' if s.present else '비어 있음'}")
+    show_storage()
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--lift", type=float, default=0.08)
+    ap.add_argument("--open", type=float, default=20.0)
+    ap.add_argument("--release", type=float, default=None, help="놓을 때 집게 벌림(기본 = --open, 판 위와 같게)")
+    ap.add_argument("--close", type=float, default=0.0)
+    ap.add_argument("--speed", type=float, default=0.025)
+    ap.add_argument("--joint-speed", type=float, default=20.0)
+    ap.add_argument("--check-dz", type=float, default=0.01)
+    ap.add_argument("--grasp-dz", type=float, default=0.0)
+    ap.add_argument("--wait", type=float, default=120.0, help="태스크 1: 말이 놓이길 기다리는 시간(초)")
+    a = ap.parse_args()
+
+    cfg = RealConfig.load()
+    data = load_taught()
+    missing = [s for s in SPOTS if s not in data["squares"]]
+    if missing:
+        raise SystemExit(f"기록 안 된 자리: {' '.join(missing)}\n  python scripts/teach_squares.py --spots all")
+    if not T.EMPTY_FILE.exists():
+        print("빈 자리 기준 사진이 없습니다. 보관·인계 자리를 비우고 'e'를 먼저 입력하세요.")
+
+    tri = RemoteCamera(cfg.tripod_url)
+    robot = RealRobot(cfg)
+    run = Runner(robot, TaughtPlanner(data, robot.adapter, cfg.joint_offsets_deg), a)
+    try:
+        robot.move_slowly(np.array([*np.radians(LOOK_DEG), run.g]), deg_per_s=12)
+        run.q = robot.read_q()[:5]
+        print(__doc__.split("입력:")[1].split("각 태스크")[0])
+        if T.KINDS_FILE.exists():
+            k = json.loads(T.KINDS_FILE.read_text(encoding="utf-8"))
+            print("종류 보정됨:", {c: sorted(v) for c, v in k.items()}, "(태스크 3은 보정된 종류만 구분합니다)")
+        while True:
+            try:
+                line = input("\n태스크 번호(1/2/3, l, c, s, e, q) > ").strip().split()
+            except EOFError:
+                break
+            if not line:
+                continue
+            cmd, rest = line[0].lower(), line[1:]
+            if cmd == "q":
+                break
+            if cmd == "s":
+                if rest and rest[0] == "empty":
+                    T.save_state({"w": [None] * N_SLOTS, "b": [None] * N_SLOTS})
+                show_storage()
+                continue
+            name = NAMES.get(cmd, {"l": "look", "c": "calibrate", "e": "empty"}.get(cmd))
+            if name is None:
+                print("  1 / 2 / 3 / l / c 종류 / s / e   (끄기: Ctrl+C)")
+                continue
+            try:
+                tasks = T.RealTasks(run, tri, data, name)
+                if name not in ("empty", "look") and tasks.empty is None:
+                    print("  빈 자리 기준 사진이 없습니다: 보관·인계 자리를 비우고 'e'")
+                    continue
+                if name == "sort":
+                    n = int(rest[0]) if rest else 1
+                    print_summary(tasks.task_sort(n, wait_s=a.wait))
+                elif name == "clear":
+                    print_summary(tasks.task_clear(wait_enter=False))
+                elif name == "setup":
+                    if not T.KINDS_FILE.exists():
+                        print("  종류 보정값이 없습니다: 말을 인계 자리에 세우고 'c R' 처럼 입력")
+                        continue
+                    print_summary(tasks.task_setup())
+                elif name == "look":
+                    look(tasks, data)
+                elif name == "empty":
+                    tasks.save_empty()
+                    print(f"  빈 자리 기준 사진 저장: {T.EMPTY_FILE}")
+                    look(tasks, data)
+                elif name == "calibrate":
+                    if not rest or rest[0].upper() not in T.KINDS:
+                        print("  예: c R  (K Q R B N P)")
+                        continue
+                    calibrate(tasks, rest[0].upper(), None)
+                run.go_look()
+                print(f"  기록: {tasks.out_dir}")
+            except KeyboardInterrupt:
+                print("\n  중단: 들어 올린 뒤 대기 자세로")
+                run.escape()
+            except Exception as exc:  # 한 태스크가 실패해도 프로그램은 계속
+                print(f"\n  오류: {exc}")
+                try:
+                    run.escape()
+                except Exception as exc2:
+                    print(f"  복귀 중 오류: {exc2}")
+    except KeyboardInterrupt:
+        print()
+    finally:
+        try:
+            run.go_look()
+        except BaseException:
+            pass
+        tri.close()
+        robot.close()
+        print("끝")
+
+
+if __name__ == "__main__":
+    main()

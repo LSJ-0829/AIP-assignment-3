@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import signal
 import sys
 import threading
 import time
@@ -95,33 +96,63 @@ def main() -> None:
             print("게임 끝 입력 받음: 회수 시작")
         threading.Thread(target=wait_key, daemon=True).start()
 
+    def _on_sigterm(signum, frame):
+        raise KeyboardInterrupt
+
+    signal.signal(signal.SIGTERM, _on_sigterm)
+
     log_q, n_scan = [], 0
-    t0 = time.time()
+    t0 = time.monotonic()
     next_t = t0
+    completed = False
     try:
-        while not pol.done and time.time() - t0 < a.max_time:
+        while not pol.done and time.monotonic() - t0 < a.max_time:
             obs = {"state": robot.read_q(), "tripod": tri.latest(), }
             if wr is not None:
                 obs["wrist_camera"] = wr.latest()
             act = pol.act(obs)
             robot.send_q(act)
-            log_q.append([time.time() - t0, *np.round(obs["state"], 4), *np.round(act, 4)])
+            log_q.append([time.monotonic() - t0, *np.round(obs["state"], 4), *np.round(act, 4)])
             if len(pol.last_scan) and id(pol.last_scan) != n_scan:
                 n_scan = id(pol.last_scan)
                 save_rgb(run_dir / f"scan_{len(log_q):06d}.png", overlay_layout(obs["tripod"], cam, pol.last_scan))
             if pol.log and pol.log[-1].get("_printed") is None:
                 pol.log[-1]["_printed"] = True
-                print(f"[{time.time() - t0:6.1f}s]", {k: v for k, v in pol.log[-1].items() if k != "_printed"})
+                print(f"[{time.monotonic() - t0:6.1f}s]", {k: v for k, v in pol.log[-1].items() if k != "_printed"})
+            now = time.monotonic()
+            if next_t < now - DT:
+                next_t = now
             next_t += DT
-            time.sleep(max(0.0, next_t - time.time()))
+            rem = next_t - time.monotonic()
+            if rem > 0:
+                time.sleep(rem)
+        completed = True
     except KeyboardInterrupt:
         print("\n중단(Ctrl+C)")
     finally:
         print("대기 자세로 돌아감")
         if not a.dry_run:
+            if not completed:
+                try:
+                    if pol.pose is not None and pol.pose.pos[2] < params.carry_z - 0.01:
+                        up = pol.lift_pose(pol.pose, params.carry_z)
+                        qs, _ = pol.line_qs(pol.pose, up, params.slow_speed)
+                        nxt = time.monotonic()
+                        for q_step in qs:
+                            pol.q = np.asarray(q_step, dtype=np.float64)
+                            robot.send_q(pol._action())
+                            now = time.monotonic()
+                            if nxt < now - DT:
+                                nxt = now
+                            nxt += DT
+                            rem = nxt - time.monotonic()
+                            if rem > 0:
+                                time.sleep(rem)
+                except BaseException as exc:
+                    print(f"수직 상승 중 오류(대기 자세 복귀 계속): {exc}")
             robot.move_slowly(look_q(), deg_per_s=10.0)
         (run_dir / "log.json").write_text(json.dumps(
-            {"task": a.task, "speed": scale, "time_s": round(time.time() - t0, 1), "done": pol.done,
+            {"task": a.task, "speed": scale, "time_s": round(time.monotonic() - t0, 1), "done": pol.done,
              "log": pol.log, "setup_plan": getattr(pol, "setup_plan", None)}, ensure_ascii=False, indent=1,
             default=str))
         np.save(run_dir / "q_log.npy", np.array(log_q))

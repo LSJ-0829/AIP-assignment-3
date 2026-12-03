@@ -1,0 +1,437 @@
+"""실물 태스크 1·2·3 (sort / clear / setup): 가르친 자리 자세(chessbot.taught) + 삼각대 카메라(chessbot.board_vision).
+
+태스크 정의(README·시뮬레이션과 같음):
+  1 sort  (게임 도중): 플레이어가 잡힌 기물을 인계 자리(hand)에 하나씩 놓으면, 색을 보고 그 색 보관 줄의 다음 빈 자리에.
+          성공: 인계된 기물이 모두 자기 색 보관 줄에 인계 순서대로, 판 위 경기 중 기물은 그대로.
+  2 clear (경기 종료): 운영자가 '게임 끝'(Enter)을 주면 판 위 기물을 모두 색에 맞는 보관 줄 뒤쪽에.
+          성공: 판이 비고, 원래 보관된 기물은 제자리, 새 기물은 그 뒤 자리에.
+  3 setup (다음 경기): 판은 비고 보관 줄에 기물. 종류를 판별해 색·종류에 맞는 시작 칸에.
+          성공: 옮긴 기물이 모두 색·종류에 맞는 시작 칸에.
+
+자리 이름: 판 칸 a1~h8, 보관 sw0~sw15(흰) / sb0~sb15(주황), 인계 hand (chessbot.taught).
+보관 자리 상태는 로봇이 기록합니다(outputs/real/storage_state.json). 보관 줄은 삼각대에서 앞 기물이 뒤 기물을 가려
+사진만으로는 믿기 어렵기 때문입니다. 대신 놓을 때마다 그 자리(가장 앞)를 사진으로 확인합니다.
+종류 판별(setup): 보관 자리에서 집어 인계 자리에 잠깐 세우고, 삼각대로 높이·폭을 재서 미리 잰 종류별 값
+(config/piece_kinds.json, scripts/run_task.py calibrate)과 가장 가까운 종류로 정합니다(남은 개수 제약 포함).
+"""
+
+from __future__ import annotations
+
+import json
+import time
+from dataclasses import dataclass, field
+from datetime import datetime
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+from chessbot import board_vision as V
+from chessbot.real_io import REAL_DIR
+from chessbot.taught import HAND, N_SLOTS, STORAGE, is_square
+
+ROOT = Path(__file__).resolve().parents[1]
+STATE_FILE = REAL_DIR / "storage_state.json"
+KINDS_FILE = ROOT / "config" / "piece_kinds.json"
+STOP = REAL_DIR / "STOP"
+EMPTY_FILE = REAL_DIR / "spots_empty.png"  # 보관·인계 자리가 모두 빈 삼각대 사진(run_task.py empty)
+EMPTY_CORNERS = REAL_DIR / "spots_empty_corners.npy"
+# 빈 판 사진(흰 기물 받침 찾기용). 태스크 2가 판을 다 비우면 자동으로 새로 찍음(조명 변화 반영)
+BOARD_EMPTY_FILE = REAL_DIR / "board_empty.png"
+BOARD_EMPTY_CORNERS = REAL_DIR / "board_empty_corners.npy"
+# 판 밖 자리 투영 보정(판 좌표계 m): 가르친 손끝→판 좌표 외삽이 파일 방향으로 약 1 cm 어긋남
+# (2026-12-03 실측: 인계 -15 mm, sw1 -9 mm)
+SPOT_BIAS = np.array([-0.011, 0.0, 0.0])
+MIN_PIECE_H_MM = 15.0  # 이보다 낮게 보이면 말이 아님(가장 낮은 폰도 약 20 mm)
+KINDS = ("K", "Q", "R", "B", "N", "P")
+BACK_RANK = "RNBQKBNR"  # a~h 파일
+# 시작 배치: 1랭크가 로봇 쪽(2026-12-03 판 방향). 흰 = 1·2랭크, 주황 = 8·7랭크
+HOME_RANKS = {"w": (1, 2), "b": (8, 7)}
+COUNTS = {"K": 1, "Q": 1, "R": 2, "B": 2, "N": 2, "P": 8}
+
+
+def start_squares(color: str) -> dict[str, list[str]]:
+    back, pawn = HOME_RANKS[color]
+    out: dict[str, list[str]] = {k: [] for k in KINDS}
+    for f, k in zip("abcdefgh", BACK_RANK):
+        out[k].append(f"{f}{back}")
+    out["P"] = [f"{f}{pawn}" for f in "abcdefgh"]
+    return out
+
+
+# ---------------------------------------------------------------------- 보관 자리 상태
+def load_state() -> dict:
+    if STATE_FILE.exists():
+        d = json.loads(STATE_FILE.read_text(encoding="utf-8"))
+    else:
+        d = {}
+    for c in ("w", "b"):
+        d.setdefault(c, [None] * N_SLOTS)
+    return d
+
+
+def save_state(d: dict) -> None:
+    STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
+    STATE_FILE.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+def next_free(state: dict, color: str) -> int | None:
+    """그 색 보관 줄에서 마지막으로 찬 자리 다음 자리(앞에 빈 자리가 있어도 뒤에 붙임: '순서대로' 판정용)."""
+    filled = [i for i, v in enumerate(state[color]) if v is not None]
+    k = (max(filled) + 1) if filled else 0
+    return k if k < N_SLOTS else None
+
+
+# ---------------------------------------------------------------------- 사진
+@dataclass
+class View:
+    rgb: np.ndarray
+    bv: V.BoardView
+    pose: V.CamPose
+    pieces: list[V.PieceSeen]
+    fg: np.ndarray
+
+    def on_board(self) -> dict[str, str]:
+        return {p.square: p.color for p in self.pieces}
+
+
+@dataclass
+class TaskLog:
+    task: str
+    out_dir: Path
+    events: list[dict] = field(default_factory=list)
+    t0: float = field(default_factory=time.monotonic)
+
+    def add(self, **kw) -> dict:
+        kw["t"] = round(time.monotonic() - self.t0, 1)
+        self.events.append(kw)
+        print(f"[{kw['t']:6.1f}s] " + " ".join(f"{k}={v}" for k, v in kw.items() if k != "t"), flush=True)
+        self.save()
+        return kw
+
+    def save(self, **extra) -> None:
+        d = {"task": self.task, "time_s": round(time.monotonic() - self.t0, 1), "events": self.events, **extra}
+        (self.out_dir / "log.json").write_text(json.dumps(d, ensure_ascii=False, indent=1, default=str),
+                                               encoding="utf-8")
+
+
+class RealTasks:
+    """Runner(scripts/taught_pick.py) + 삼각대 카메라로 태스크를 수행합니다."""
+
+    def __init__(self, run, tripod, data: dict, task: str, max_retry: int = 2):
+        self.run, self.cam, self.data = run, tripod, data
+        self.max_retry = max_retry
+        self.state = load_state()
+        self.out_dir = REAL_DIR / f"task_{task}_{datetime.now():%Y%m%d_%H%M%S}"
+        self.out_dir.mkdir(parents=True, exist_ok=True)
+        self.log = TaskLog(task, self.out_dir)
+        self._fit_board_map()
+        self.kinds = json.loads(KINDS_FILE.read_text(encoding="utf-8")) if KINDS_FILE.exists() else {}
+        self.n_snap = 0
+        self.empty = None
+        if EMPTY_FILE.exists():
+            self.empty = cv2.cvtColor(cv2.imread(str(EMPTY_FILE)), cv2.COLOR_BGR2RGB)
+        self.empty_corners = np.load(EMPTY_CORNERS) if EMPTY_CORNERS.exists() else None
+        self._warned_shift = False
+        self.board_empty = None
+        if BOARD_EMPTY_FILE.exists() and BOARD_EMPTY_CORNERS.exists():
+            img = cv2.imread(str(BOARD_EMPTY_FILE))
+            c = np.load(BOARD_EMPTY_CORNERS)
+            self.board_empty = (cv2.cvtColor(img, cv2.COLOR_BGR2RGB), self._bv_from_corners(c))
+        STOP.unlink(missing_ok=True)
+
+    # ---- 로봇 좌표 → 판 좌표계(카메라 투영용)
+    def _fit_board_map(self) -> None:
+        sq = {k: v for k, v in self.data["squares"].items() if is_square(k) and "tip_mm" in v}
+        A = np.array([["abcdefgh".index(k[0]), int(k[1]) - 1, 1.0] for k in sq])
+        B = np.array([v["tip_mm"][:2] for v in sq.values()]) / 1000
+        self.M, *_ = np.linalg.lstsq(A, B, rcond=None)  # [f, r, 1] → 로봇 xy
+        self.board_tip_z = float(np.median([v["tip_mm"][2] for v in sq.values()])) / 1000
+
+    def spot_base(self, name: str) -> np.ndarray:
+        """자리의 받침 바닥 중심(판 좌표계 m). 칸이면 칸 중심, 판 밖이면 가르친 손끝 위치에서 계산."""
+        if is_square(name):
+            f, r = "abcdefgh".index(name[0]), int(name[1]) - 1
+            return np.array([(f + 0.5) * V.SQ_U, (r + 0.5) * V.SQ_V, 0.0])
+        tip = np.array(self.data["squares"][name]["tip_mm"]) / 1000
+        fr = np.linalg.solve(self.M[:2].T, tip[:2] - self.M[2])
+        return np.array([(fr[0] + 0.5) * V.SQ_U, (fr[1] + 0.5) * V.SQ_V, tip[2] - self.board_tip_z])
+
+    # ---- 사진
+    def snap(self, tag: str, look: bool = True, save: bool = True) -> View:
+        if look:
+            self.run.go_look()
+        time.sleep(0.8)
+        for k in range(3):
+            rgb = self.cam.grab()
+            bv = V.find_board(rgb)
+            if bv is not None:
+                break
+            time.sleep(1.0)
+        if save:
+            self.n_snap += 1
+        stem = self.out_dir / f"{self.n_snap:03d}_{tag}"
+        if save:
+            cv2.imwrite(str(stem) + "_raw.png", cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR))
+        if bv is None and not save:
+            return None  # 기다리는 중: 손이 판을 가린 것 → 다시 봄
+        if bv is None:
+            raise RuntimeError(f"판을 찾지 못함({stem}_raw.png): 사람이나 팔이 판을 가리는지 확인")
+        emp = V.warp_to(self.board_empty[0], self.board_empty[1], bv) if self.board_empty else None
+        pieces, fg = V.detect(rgb, bv, empty_board=emp)
+        view = View(rgb, bv, V.camera_pose(bv), pieces, fg)
+        if not save:
+            return view
+        if self.empty_corners is not None and not self._warned_shift:
+            shift = float(np.mean(np.linalg.norm(bv.corners - self.empty_corners, axis=-1)))
+            if shift > 2.0:
+                self._warned_shift = True
+                self.log.add(step="snap", warn=f"삼각대/판이 빈 자리 사진 때보다 {shift:.1f} px 움직임: run_task.py empty 다시")
+        cv2.imwrite(str(stem) + ".png", cv2.cvtColor(self._draw(view), cv2.COLOR_RGB2BGR))
+        return view
+
+    def _draw(self, view: View) -> np.ndarray:
+        img = V.draw(view.rgb, view.bv, view.pieces, view.fg)
+        for name in [HAND, *STORAGE["w"], *STORAGE["b"]]:
+            if name in self.data["squares"]:
+                x, y = view.pose.project(self.spot_base(name))[0]
+                cv2.circle(img, (int(x), int(y)), 2, (0, 255, 255), -1)
+        return img
+
+    def see(self, view: View, name: str) -> V.SpotSeen:
+        """자리에 기물이 있는지(칸은 판 인식, 판 밖은 원기둥 띠 검사)."""
+        if is_square(name):
+            p = next((p for p in view.pieces if p.square == name), None)
+            return V.SpotSeen(p is not None, p.color if p else None, 0.0, 0.0, 1.0 if p else 0.0)
+        s = self.search_spot(view, self.spot_base(name) + SPOT_BIAS)
+        if s.present and s.height_mm < MIN_PIECE_H_MM:  # 낮은 얼룩·그림자·조명 변화(2026-12-03 빈 인계 자리 9 mm 오검출)
+            return V.SpotSeen(False, None, s.height_mm, s.width_mm, s.fill)
+        return s
+
+    def search_spot(self, view: View, base: np.ndarray, reach: float = 0.008, step: float = 0.002) -> V.SpotSeen:
+        """판 밖 자리: 로봇 좌표→판 좌표 외삽 오차(약 1 cm)가 있어 주변 ±reach 안에서 가장 잘 채워진 곳을 봅니다.
+        reach는 보관 자리 간격(26 mm)의 1/3 아래로 두어 옆 자리 기물을 잡지 않게 합니다."""
+        best = None
+        offs = np.arange(-reach, reach + 1e-9, step)
+        for dx in offs:
+            for dy in offs:
+                s = V.inspect_spot(view.rgb, view.pose, base + [dx, dy, 0.0], empty=self.empty)
+                if best is None or s.fill > best.fill:
+                    best = s
+        return best
+
+    @staticmethod
+    def _bv_from_corners(C: np.ndarray) -> V.BoardView:
+        uv = np.array([[u, v] for v in range(1, 8) for u in range(1, 8)], float)
+        xy = np.array([C[v - 1, u - 1] for v in range(1, 8) for u in range(1, 8)], float)
+        H, _ = cv2.findHomography(uv, xy)
+        return V.BoardView(H=H, Hinv=np.linalg.inv(H), corners=C)
+
+    def save_board_empty(self, view: View) -> None:
+        """판 위에 기물이 없을 때의 사진을 빈 판 기준으로 저장."""
+        cv2.imwrite(str(BOARD_EMPTY_FILE), cv2.cvtColor(view.rgb, cv2.COLOR_RGB2BGR))
+        np.save(BOARD_EMPTY_CORNERS, view.bv.corners)
+        self.board_empty = (view.rgb, view.bv)
+        self.log.add(step="board_empty", saved=str(BOARD_EMPTY_FILE))
+
+    def save_empty(self) -> View:
+        """보관·인계 자리를 모두 비운 상태의 기준 사진을 저장."""
+        v = self.snap("empty")
+        cv2.imwrite(str(EMPTY_FILE), cv2.cvtColor(v.rgb, cv2.COLOR_RGB2BGR))
+        np.save(EMPTY_CORNERS, v.bv.corners)
+        self.empty, self.empty_corners = v.rgb, v.bv.corners
+        return v
+
+    # ---- 확인하며 옮기기
+    def move_checked(self, src: str, dst: str, label: str) -> bool:
+        """src → dst. 놓은 뒤 사진으로 dst에 기물이 있는지 확인, 없고 src에 남아 있으면 다시 집기."""
+        for attempt in range(1 + self.max_retry):
+            self.run.pick(src)
+            self.run.place(dst)
+            v = self.snap(f"{label}_{dst}_try{attempt}")
+            at_dst, at_src = self.see(v, dst), self.see(v, src)
+            ok = at_dst.present and not at_src.present
+            self.log.add(step=label, src=src, dst=dst, attempt=attempt, ok=ok, dst_seen=at_dst.present,
+                         src_left=at_src.present, grip=round(self.run.last_grip, 1))
+            if ok:
+                return True
+            if at_dst.present:  # 놓긴 했는데 원래 자리도 뭔가 보임(가림 등): 성공으로 보고 넘어감
+                return True
+            if not at_src.present:
+                self.log.add(step=label, error="기물이 출발 자리에도 목표 자리에도 보이지 않음(떨어뜨림?)")
+                return False
+        return False
+
+    def stop_requested(self) -> bool:
+        return STOP.exists()
+
+    # ================================================================== 태스크 1: sort
+    def task_sort(self, count: int, wait_s: float = 120.0) -> dict:
+        v0 = self.snap("start")
+        board0 = v0.on_board()
+        order: dict[str, list[str]] = {"w": [], "b": []}
+        results = []
+        for i in range(count):
+            if self.stop_requested():
+                break
+            print(f"\n[sort {i + 1}/{count}] 인계 자리(hand)에 기물을 놓아 주세요...", flush=True)
+            t_wait = time.monotonic()
+            seen = None
+            first = True
+            while time.monotonic() - t_wait < wait_s and not self.stop_requested():
+                v = self.snap("wait", look=first, save=False)
+                first = False
+                s = self.see(v, HAND) if v is not None else None
+                if s is not None and s.present:
+                    time.sleep(1.5)  # 손이 빠질 때까지
+                    v = self.snap("handed", look=False)
+                    s = self.see(v, HAND)
+                    if s.present:
+                        seen = s
+                        break
+                time.sleep(0.5)
+            if seen is None:
+                self.log.add(step="sort", error="인계 기물을 기다리다 시간 초과")
+                break
+            k = next_free(self.state, seen.color)
+            if k is None:
+                self.log.add(step="sort", error=f"{seen.color} 보관 줄이 가득 참")
+                break
+            dst = STORAGE[seen.color][k]
+            ok = self.move_checked(HAND, dst, f"sort{i + 1}")
+            if ok:
+                self.state[seen.color][k] = "?"
+                save_state(self.state)
+                order[seen.color].append(dst)
+            results.append({"i": i + 1, "color": seen.color, "dst": dst, "ok": ok,
+                            "height_mm": round(seen.height_mm, 1)})
+        v1 = self.snap("end")
+        # 잡힌 기물은 판에서 빠지므로, 판에 남은 기물이 원래 자리·색 그대로인지만 봄(새로 생기거나 옮겨진 기물 없음)
+        after = v1.on_board()
+        board_same = all(board0.get(sq) == c for sq, c in after.items())
+        ok_all = bool(results) and all(r["ok"] for r in results) and board_same
+        summary = {"task": "sort", "success": ok_all, "handed": len(results),
+                   "placed_ok": sum(r["ok"] for r in results), "board_unchanged": board_same,
+                   "board_before": board0, "board_after": v1.on_board(), "results": results}
+        self.log.save(summary=summary)
+        return summary
+
+    # ================================================================== 태스크 2: clear
+    def task_clear(self, wait_enter: bool = True) -> dict:
+        if wait_enter:
+            input("\n'게임 끝' 입력: Enter를 누르면 판 정리를 시작합니다 ")
+        v0 = self.snap("start")
+        before = {c: list(self.state[c]) for c in ("w", "b")}
+        pieces = v0.on_board()
+        self.log.add(step="clear", board=pieces)
+        # 로봇에서 가까운 줄(랭크 작은 쪽)부터: 팔이 다른 기물 위로 덜 지나감
+        todo = sorted(pieces.items(), key=lambda kv: (int(kv[0][1]), kv[0][0]))
+        results = []
+        for sq, color in todo:
+            if self.stop_requested():
+                break
+            k = next_free(self.state, color)
+            if k is None:
+                self.log.add(step="clear", error=f"{color} 보관 줄이 가득 참")
+                break
+            dst = STORAGE[color][k]
+            ok = self.move_checked(sq, dst, f"clear_{sq}")
+            if ok:
+                self.state[color][k] = "?"
+                save_state(self.state)
+            results.append({"src": sq, "color": color, "dst": dst, "ok": ok})
+        v1 = self.snap("end")
+        left = v1.on_board()
+        if not left:
+            self.save_board_empty(v1)
+        kept = all(self.state[c][i] == before[c][i] for c in ("w", "b") for i in range(N_SLOTS) if before[c][i])
+        ok_all = not left and all(r["ok"] for r in results) and kept
+        summary = {"task": "clear", "success": ok_all, "pieces": len(pieces), "moved_ok": sum(r["ok"] for r in results),
+                   "board_left": left, "storage_kept": kept, "results": results}
+        self.log.save(summary=summary)
+        return summary
+
+    # ================================================================== 태스크 3: setup
+    def measure_hand(self, n: int = 3) -> tuple[V.SpotSeen, list[V.SpotSeen]]:
+        ss = []
+        for j in range(n):
+            v = self.snap(f"measure{j}", look=(j == 0))
+            ss.append(self.see(v, HAND))
+        ok = [s for s in ss if s.present]
+        if not ok:
+            return ss[-1], ss
+        h = float(np.median([s.height_mm for s in ok]))
+        w = float(np.median([s.width_mm for s in ok]))
+        col = max(("w", "b"), key=lambda c: sum(s.color == c for s in ok))
+        return V.SpotSeen(True, col, h, w, float(np.median([s.fill for s in ok]))), ss
+
+    def classify(self, color: str, h: float, w: float, remaining: dict[str, int]) -> tuple[str | None, list]:
+        """종류별 보정값과의 거리(높이 위주). 남은 개수가 0인 종류는 뺌."""
+        table = self.kinds.get(color) or self.kinds.get("any") or {}
+        cands = []
+        for k, ref in table.items():
+            if remaining.get(k, 0) <= 0:
+                continue
+            dh = (h - ref["h"]) / max(1.5, ref.get("h_sd", 1.5))
+            dw = (w - ref["w"]) / max(1.5, ref.get("w_sd", 1.5))
+            cands.append((float(np.hypot(dh, 0.5 * dw)), k))
+        cands.sort()
+        if not cands or cands[0][0] > 4.0:  # 보정한 어느 종류와도 멀면(보정 안 한 종류) 억지로 고르지 않음
+            return None, cands
+        return cands[0][1], cands
+
+    def task_setup(self, colors=("w", "b"), max_pieces: int | None = None) -> dict:
+        if not self.kinds:
+            raise SystemExit(f"종류 보정값이 없습니다({KINDS_FILE}): python scripts/run_task.py calibrate <종류> --color <w|b>")
+        v0 = self.snap("start")
+        if v0.on_board():
+            self.log.add(step="setup", warn=f"판 위에 기물이 있음: {v0.on_board()}")
+        targets = {c: start_squares(c) for c in colors}
+        remaining = {c: {k: len(v) for k, v in targets[c].items()} for c in colors}
+        occupied_sq = set(v0.on_board())
+        results = []
+        n = 0
+        for c in colors:
+            # 보관 줄 바깥쪽(카메라 쪽, 큰 번호)부터: 앞 기물을 먼저 치움
+            for k in reversed(range(N_SLOTS)):
+                if self.state[c][k] is None:
+                    continue
+                if self.stop_requested() or (max_pieces and n >= max_pieces):
+                    break
+                n += 1
+                slot = STORAGE[c][k]
+                if not self.move_checked(slot, HAND, f"setup_inspect_{slot}"):
+                    results.append({"slot": slot, "ok": False, "why": "인계 자리로 못 옮김"})
+                    continue
+                self.state[c][k] = None
+                save_state(self.state)
+                m, raw = self.measure_hand()
+                kind, cands = self.classify(m.color or c, m.height_mm, m.width_mm, remaining[c])
+                self.log.add(step="setup_measure", slot=slot, color=m.color, h=round(m.height_mm, 1),
+                             w=round(m.width_mm, 1), kind=kind, cands=[(round(d, 2), k_) for d, k_ in cands[:3]])
+                if m.color and m.color != c:
+                    self.log.add(step="setup", warn=f"{slot}의 색이 기록({c})과 다르게 보임({m.color}): 기록 색으로 진행")
+                if kind is None:
+                    # 둘 곳이 없으면 원래 자리로 되돌림
+                    self.move_checked(HAND, slot, f"setup_back_{slot}")
+                    self.state[c][k] = "?"
+                    save_state(self.state)
+                    results.append({"slot": slot, "ok": False, "why": "종류 판별 실패/자리 없음"})
+                    continue
+                dst = next(s for s in targets[c][kind] if s not in occupied_sq)
+                ok = self.move_checked(HAND, dst, f"setup_{kind}")
+                if ok:
+                    occupied_sq.add(dst)
+                    remaining[c][kind] -= 1
+                results.append({"slot": slot, "color": c, "kind": kind, "dst": dst, "ok": ok,
+                                "h": round(m.height_mm, 1), "w": round(m.width_mm, 1)})
+        v1 = self.snap("end")
+        final = v1.on_board()
+        placed = [r for r in results if r.get("ok")]
+        color_ok = all(final.get(r["dst"]) == r["color"] for r in placed)
+        ok_all = bool(results) and all(r.get("ok") for r in results) and color_ok
+        summary = {"task": "setup", "success": ok_all, "pieces": len(results), "placed_ok": len(placed),
+                   "colors_on_targets_ok": color_ok, "board_after": final, "results": results,
+                   "note": "종류 정답 여부는 사람이 사진으로 확인(로봇은 측정 높이로 판별)"}
+        self.log.save(summary=summary)
+        return summary

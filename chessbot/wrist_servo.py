@@ -36,7 +36,7 @@ def detect_heads(rgb: np.ndarray, r_px: tuple[int, int] = HEAD_R_PX) -> np.ndarr
     return np.zeros((0, 3)) if c is None else c[0]
 
 
-def nearest_head(rgb: np.ndarray, p: np.ndarray, max_px: float = 70.0) -> np.ndarray | None:
+def nearest_head(rgb: np.ndarray, p: np.ndarray, max_px: float = 110.0) -> np.ndarray | None:
     """p에 가장 가까운 기물의 기준 원(받침/머리). 한 기물에서 원이 여러 개 잡히면 받침(r>=17) 및 위쪽(v가 작음)을 우선합니다."""
     c = detect_heads(rgb)
     if len(c) == 0:
@@ -52,7 +52,7 @@ def nearest_head(rgb: np.ndarray, p: np.ndarray, max_px: float = 70.0) -> np.nda
 
 
 def track_or_detect(rgb: np.ndarray, prev_img: np.ndarray | None, prev_p: np.ndarray | None,
-                    p_star: np.ndarray, p_pred: np.ndarray | None = None, max_px: float = 70.0) -> np.ndarray | None:
+                    p_star: np.ndarray, p_pred: np.ndarray | None = None, max_px: float = 110.0) -> np.ndarray | None:
     """이전 프레임 조각 추적(track_patch)을 우선해 반복 중 받침↔머리 원 사이 튐을 막고, 실패 시 원 검출로 찾습니다."""
     if prev_img is not None and prev_p is not None:
         p_tr = track_patch(prev_img, prev_p, rgb, half=26, search=110)
@@ -71,7 +71,7 @@ class WristServo:
     cal: dict  # {pitch_deg: {"p_star": [u, v], "J": [[..],[..]]}}
     tol_px: float = 5.0
     iters: int = 3
-    max_step: float = 0.015  # 한 번에 고치는 최대 거리(m)
+    max_step: float = 0.020  # 한 번에 고치는 최대 거리(m)
 
     def for_pitch(self, pitch_rad: float) -> tuple[np.ndarray, np.ndarray]:
         import math

@@ -204,8 +204,10 @@ class ChessPolicy:
 
     def joint_move(self, q_goal: np.ndarray) -> Generator:
         q0 = self.q.copy()
-        n = max(5, int(math.ceil(np.max(np.abs(q_goal - q0)) / self.p.joint_speed / self.dt)))
-        yield from self._run(q0 + (q_goal - q0) * (k / n) for k in range(1, n + 1))
+        dq = float(np.max(np.abs(q_goal - q0)))
+        # 코사인 S-커브 가감속(최대 속도가 joint_speed를 넘지 않게 pi/2 보정)
+        n = max(6, int(math.ceil(dq * (math.pi / 2) / self.p.joint_speed / self.dt)))
+        yield from self._run(q0 + (q_goal - q0) * (0.5 - 0.5 * math.cos(math.pi * k / n)) for k in range(1, n + 1))
 
     def go_look(self) -> Generator:
         """대기 자세(카메라 시야 밖)로 가서 새 프레임을 기다립니다."""
@@ -233,17 +235,26 @@ class ChessPolicy:
         return TcpPose(pos, a.pitch + (b.pitch - a.pitch) * w, a.roll + (b.roll - a.roll) * w)
 
     def line_qs(self, a: TcpPose, b: TcpPose, speed: float, q0=None) -> tuple[list[np.ndarray], float]:
-        """a → b 손끝 경로의 step별 관절각과 가장 큰 위치 오차."""
+        """a → b 손끝 경로의 step별 관절각과 가장 큰 위치 오차. IK 해가 급변할 때는 관절 속도 상한으로 세분합니다."""
         dist = float(np.linalg.norm(b.pos - a.pos))
         rot = max(abs(b.pitch - a.pitch), abs(b.roll - a.roll))
         n = max(3, int(math.ceil(max(dist / speed, rot / self.p.rot_speed) / self.dt)))
         q = np.asarray(self.q if q0 is None else q0, dtype=np.float64)
+        q_prev = q.copy()
+        max_dq = self.p.joint_speed * self.dt
         out, worst = [], 0.0
         for k in range(1, n + 1):
             t = self.interp(a, b, k / n)
             q, ep, _ = self.kin.solve(t.pos, t.pitch, t.roll, q, iters=40)
             worst = max(worst, ep)
-            out.append(q.copy())
+            jump = float(np.max(np.abs(q - q_prev)))
+            if jump > max_dq * 1.05:
+                m = int(math.ceil(jump / max_dq))
+                for j in range(1, m + 1):
+                    out.append((q_prev + (q - q_prev) * (j / m)).copy())
+            else:
+                out.append(q.copy())
+            q_prev = q.copy()
         return out, worst
 
     def reachable(self, pos, pitch, roll) -> np.ndarray | None:

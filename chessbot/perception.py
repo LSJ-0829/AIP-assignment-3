@@ -33,6 +33,8 @@ CORE_R = 0.006  # 자리 판정 중심 원 반지름(m)
 SEARCH_R = 0.016  # 자리 중심에서 이 거리 안의 전경만 그 기물로 봄
 BASE_TOP = 0.005  # 받침 높이(m): 위치를 받침 윗면 평면에서 잼
 BASE_R = 0.009  # 받침 반지름(대표값)
+SIDE_Z = BASE_TOP  # 양옆 띠 검사 높이(m). 실물은 받침이 테이퍼져 있어 2 mm 높이를 봄(real_config.apply_perception)
+SIDE_T = (0.0062, 0.0076)  # 양옆 띠 가로 범위(m). 실물은 (0.0045, 0.0066)
 # 색: 기물은 흰색과 주황색. 밝기는 둘 다 높아서 채도((R-B)/R)로 가릅니다(흰 ~0.05, 주황 ~0.85).
 COLOR_SPLIT = 0.35
 # 수직 평면 조각의 범위(m): 높이 h(받침 바닥 기준 -4 mm ~ +56 mm), 옆 방향 t
@@ -155,8 +157,12 @@ OverheadCameraModel = CameraModel  # 하위 호환(이전 이름)
 # ---------------------------------------------------------------------- 체스판 정렬(카메라 자세 구하기)
 def board_corner_points(layout: ChessLayout = LAYOUT) -> np.ndarray:
     """체스판 8x8 칸의 안쪽 꼭짓점 7x7 = 49개(월드, 판 윗면). 순서: x 방향 경계 i(1~7) x y 방향 경계 j(1~7)."""
-    return np.array([[layout.grid_x0 + layout.square_x * i, layout.grid_y0 + layout.square_y * j, layout.board_h]
-                     for i in range(1, 8) for j in range(1, 8)])
+    pts = []
+    for i in range(1, 8):
+        for j in range(1, 8):
+            wx, wy = layout.board_to_world(layout.grid_x0 + layout.square_x * i, layout.grid_y0 + layout.square_y * j)
+            pts.append([wx, wy, layout.board_h])
+    return np.array(pts)
 
 
 def board_outline_points(layout: ChessLayout = LAYOUT) -> np.ndarray:
@@ -165,8 +171,9 @@ def board_outline_points(layout: ChessLayout = LAYOUT) -> np.ndarray:
     z = layout.board_h
     out = []
     for sq in ("a1", "h1", "h8", "a8"):
-        x, y = layout.square_xy(sq)
-        out.append([x0 if x < (x0 + x1) / 2 else x1, y0 if y < (y0 + y1) / 2 else y1, z])
+        x, y = layout.world_to_board(*layout.square_xy(sq))
+        wx, wy = layout.board_to_world(x0 if x < (x0 + x1) / 2 else x1, y0 if y < (y0 + y1) / 2 else y1)
+        out.append([wx, wy, z])
     return np.array(out)
 
 
@@ -521,10 +528,10 @@ def _side_bands(rgb: np.ndarray, mask: np.ndarray, xy: np.ndarray, surface: floa
     out = []
     pix = []
     for side in (-1, 1):
-        tt = side * np.arange(0.0062, 0.0076, 0.0005)
+        tt = side * np.arange(SIDE_T[0], SIDE_T[1], 0.0005)
         S, T = np.meshgrid(ss, tt, indexing="ij")
         pts = np.asarray(xy)[None, None, :] + S[..., None] * u + T[..., None] * t
-        z = surface + BASE_TOP
+        z = surface + SIDE_Z
         fg = _sample(mask, pts, z, cam) > 0.5
         out.append(float(fg.mean()))
         if fg.any():

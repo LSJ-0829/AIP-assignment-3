@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import json
+import math
 import threading
 import time
 import urllib.request
@@ -56,6 +57,8 @@ class RealConfig:
         import chessbot.perception as P
         P.DIFF_THRESHOLD = self.diff_threshold
         P.LOCAL_GAIN_SIGMA = self.local_gain_sigma
+        P.SIDE_Z = 0.002
+        P.SIDE_T = (0.0045, 0.0066)
 
     @classmethod
     def load(cls, path: Path = REAL_CONFIG) -> RealConfig:
@@ -138,6 +141,7 @@ class RealRobot:
                         pass
                     time.sleep(0.5)
         self._last = None
+        self._last_cmd_q: np.ndarray | None = None
 
     # 그리퍼 lerobot 값 ↔ adapter의 0~100(0 = 맞닿음, 100 = 가장 벌림)
     def _grip_to_real(self, g: float) -> float:
@@ -150,32 +154,66 @@ class RealRobot:
 
     def read_q(self) -> np.ndarray:
         if self.robot is None:
-            return self._last if self._last is not None else np.zeros(6)
-        obs = self.robot.get_observation()
-        obs = dict(obs)
-        obs["gripper.pos"] = self._grip_from_real(float(obs["gripper.pos"]))
-        q = self.adapter.action_to_sim(obs)
-        q[:5] -= self.off
+            q = self._last if self._last is not None else np.zeros(6)
+        else:
+            obs = self.robot.get_observation()
+            obs = dict(obs)
+            obs["gripper.pos"] = self._grip_from_real(float(obs["gripper.pos"]))
+            q = self.adapter.action_to_sim(obs)
+            q[:5] -= self.off
+        if self._last_cmd_q is None:
+            self._last_cmd_q = q.copy()
         return q
 
-    def send_q(self, q: np.ndarray) -> dict:
-        q = np.asarray(q, float).copy()
-        q[:5] += self.off
-        act = self.adapter.sim_to_action(q)
+    def send_q(self, q: np.ndarray, _direct: bool = False) -> dict:
+        q_in = np.asarray(q, float).copy()
+        if self.robot is not None and not _direct:
+            if self._last_cmd_q is None:
+                self._last_cmd_q = self.read_q()
+            start = self._last_cmd_q.copy()
+            jump = float(np.max(np.abs(q_in[:5] - start[:5])))
+            if jump > math.radians(3.0):
+                # 한 스텝에 3도 이상 크게 튀는 명령이 오면 하드웨어 보호를 위해 부드럽게 세분해 보냅니다.
+                max_rad_s = min(0.45, max(0.20, self.cfg.speed_scale * 1.2))
+                dt = 0.02
+                m = max(2, int(math.ceil(jump / (max_rad_s * dt))))
+                act = {}
+                nxt = time.monotonic()
+                for j in range(1, m + 1):
+                    act = self.send_q(start + (q_in - start) * (j / m), _direct=True)
+                    nxt += dt
+                    rem = nxt - time.monotonic()
+                    if rem > 0:
+                        time.sleep(rem)
+                return act
+        self._last_cmd_q = q_in.copy()
+        q_hw = q_in.copy()
+        q_hw[:5] += self.off
+        act = self.adapter.sim_to_action(q_hw)
         act["gripper.pos"] = self._grip_to_real(act["gripper.pos"])
-        self._last = np.asarray(q)
+        self._last = q_in.copy()
         if self.robot is not None:
             self.robot.send_action(act)
         return act
 
     def move_slowly(self, q_goal: np.ndarray, deg_per_s: float = 10.0, hz: float = 50.0) -> None:
-        """지금 자세에서 q_goal까지 관절 공간 직선으로 천천히(시작·대기 자세로 갈 때)."""
+        """지금 자세에서 q_goal까지 코사인 S-커브로 천천히(시작·대기 자세로 갈 때)."""
         q0 = self.read_q()
         q_goal = np.asarray(q_goal, float)
-        n = max(10, int(np.max(np.abs(np.degrees(q_goal[:5] - q0[:5]))) / deg_per_s * hz))
+        max_deg = float(np.max(np.abs(np.degrees(q_goal[:5] - q0[:5]))))
+        n = max(12, int(math.ceil(max_deg * (math.pi / 2) / deg_per_s * hz)))
+        dt = 1.0 / hz
+        nxt = time.monotonic()
         for k in range(1, n + 1):
-            self.send_q(q0 + (q_goal - q0) * k / n)
-            time.sleep(1.0 / hz)
+            u = 0.5 - 0.5 * math.cos(math.pi * k / n)
+            self.send_q(q0 + (q_goal - q0) * u, _direct=True)
+            now = time.monotonic()
+            if nxt < now - dt:
+                nxt = now
+            nxt += dt
+            rem = nxt - time.monotonic()
+            if rem > 0:
+                time.sleep(rem)
 
     def release(self) -> None:
         if self.robot is not None:
