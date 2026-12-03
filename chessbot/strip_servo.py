@@ -28,7 +28,7 @@ GAIN = 0.8
 MAX_OFFSET = 0.020  # m: 계산한 칸 위치에서 이보다 많이 옮겨야 하면 잘못 찾은 것
 
 
-def analyze(rgb: np.ndarray) -> dict:
+def analyze(rgb: np.ndarray, in_strip: bool = True) -> dict:
     """{'blue': 마스크, 'cells': [(중심, 넓이)], 'pieces': [(중심, 넓이)], 'hull': 띠 영역 마스크}"""
     hsv = cv2.cvtColor(cv2.GaussianBlur(rgb, (5, 5), 0), cv2.COLOR_RGB2HSV)
     # 연한 칠(하늘색 줄무늬, 채도 34~38)도 칸으로: 채도 25 이상(2026-12-04 주황 띠에서 말로 잘못 잡힘)
@@ -47,7 +47,8 @@ def analyze(rgb: np.ndarray) -> dict:
     H, Sat, Val = hsv[..., 0].astype(int), hsv[..., 1].astype(int), hsv[..., 2].astype(int)
     white = (Sat < 25) & (Val > 90)
     orange = ((H < 25) | (H > 160)) & (Sat > 60) & (Val > 60)
-    notblue = (out["hull"] > 0) & (blue == 0) & (white | orange)
+    region = out["hull"] > 0 if in_strip else np.ones_like(blue, bool)  # star: 폰이 띠 밖에 놓여도 찾게
+    notblue = region & (blue == 0) & (white | orange)
     m = cv2.morphologyEx(notblue.astype(np.uint8), cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (9, 9)))
     n2, lab2, st2, cen2 = cv2.connectedComponentsWithStats(m, 8)
     out["pieces"] = [(cen2[k].astype(float), int(st2[k, cv2.CC_STAT_AREA])) for k in range(1, n2)

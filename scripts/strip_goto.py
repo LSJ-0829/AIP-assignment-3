@@ -69,7 +69,7 @@ def star_slots(run, wrist, servo, res, data, slots, src) -> None:
         time.sleep(0.5)
         frames = [wrist.grab() for _ in range(3)]
         rgb = np.median(np.stack(frames), axis=0).astype(np.uint8)
-        ana = SS.analyze(rgb)
+        ana = SS.analyze(rgb, in_strip=False)  # 폰은 하나뿐: 띠 밖(어긋나게 놓임)이어도 찾음(2026-12-04 sb2)
         h, w = rgb.shape[:2]
         cand = [(c, ar) for c, ar in ana["pieces"] if 0.2 * w < c[0] < 0.8 * w and 0.15 * h < c[1] < 0.7 * h]
         import cv2
