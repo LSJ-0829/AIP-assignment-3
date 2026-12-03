@@ -168,7 +168,8 @@ class Runner:
         skip = getattr(self, "skip_servo_once", False)
         self.skip_servo_once = False
         # 판 칸: 방법 A 오프셋(pre)에서 시작해 칸 위에서 손목으로 한 번 더 맞춤(B). 2026-12-04 f3: A 오프셋 1 mm 이하인데 옆으로 빗나감
-        if not skip and is_square(src) and self.servo is not None and self.wrist is not None:
+        if (not skip and is_square(src) and getattr(self, "board_servo", True) and self.servo is not None
+                and self.wrist is not None):
             try:
                 self.servo.align(self, src, self.wrist)
             except Exception as exc:  # 맞춤이 실패해도 기록 자세로 집기는 계속

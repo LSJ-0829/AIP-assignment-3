@@ -108,6 +108,45 @@ def _quad(mask_k: np.ndarray) -> np.ndarray:
     return cv2.boxPoints(cv2.minAreaRect(hull)).astype(float)
 
 
+CACHE_FILE = Path(__file__).resolve().parents[1] / "outputs" / "real" / "strip_cache.json"
+
+
+def _good(s: Strip) -> bool:
+    """띠 모양이 그럴듯한지: 긴 변 / 짧은 변이 3~6(2 x 8칸)."""
+    q = s.corners
+    short = (np.linalg.norm(q[1] - q[0]) + np.linalg.norm(q[3] - q[2])) / 2
+    long = (np.linalg.norm(q[2] - q[1]) + np.linalg.norm(q[0] - q[3])) / 2
+    return short > 5 and 2.5 < long / short < 6.5
+
+
+def stable_strips(rgb: np.ndarray, bv: V.BoardView) -> list[Strip]:
+    """find_strips + 저장한 모양: 말이 많이 서 있어 파란 부분이 가려지면(넓이가 저장한 것의 80 % 미만이거나 모양이 이상)
+    저장한 모양을 씀. 잘 보일 때 모양은 저장(2026-12-04 흰 띠에 흰 말이 가득해 모서리를 잘못 잡음)."""
+    found = find_strips(rgb, bv)
+    cache = []
+    if CACHE_FILE.exists():
+        for d in json.loads(CACHE_FILE.read_text(encoding="utf-8")):
+            q = np.array(d["corners"], float)
+            src = np.array([[0, 0], [COLS, 0], [COLS, ROWS], [0, ROWS]], float)
+            H, _ = cv2.findHomography(src, q)
+            cache.append(Strip(q, H, int(d["area"])))
+    out = []
+    for c in cache:
+        m = [f for f in found if np.linalg.norm(f.corners.mean(0) - c.corners.mean(0)) < 60]
+        f = m[0] if m else None
+        if f is not None and _good(f) and f.area >= 0.8 * c.area:
+            out.append(f)
+        else:
+            out.append(c)
+    for f in found:  # 저장에 없던 띠
+        if all(np.linalg.norm(f.corners.mean(0) - o.corners.mean(0)) >= 60 for o in out):
+            out.append(f)
+    out = out[:2]
+    if len(out) == 2 and all(_good(s) for s in out):
+        CACHE_FILE.write_text(json.dumps([{"corners": s.corners.tolist(), "area": s.area} for s in out]), encoding="utf-8")
+    return out
+
+
 def find_strips(rgb: np.ndarray, bv: V.BoardView, min_area: int = 2000) -> list[Strip]:
     m = blue_mask(rgb)
     n, lab, st, _ = cv2.connectedComponentsWithStats(m, 8)
@@ -215,7 +254,7 @@ def compute_slots(rgb: np.ndarray, bv: V.BoardView, M: np.ndarray, taught_px: di
     pose = V.camera_pose(bv)
     spot_bias = np.asarray(spot_bias, float)
     adjust = load_adjust()
-    strips = find_strips(rgb, bv)
+    strips = stable_strips(rgb, bv)
     if len(strips) < 2:
         return {"strips": strips}
     # 가르친 sw0가 더 가까운 띠 = 흰 줄

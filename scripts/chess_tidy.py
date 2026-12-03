@@ -200,7 +200,9 @@ def main() -> None:
         from taught_pick import make_look_locator
         look_loc, extra_cam = make_look_locator(cfg, data)
         extra_cam.close()  # 손목 카메라는 위에서 연 것을 씀
-        # 판 칸은 방법 A(대기 사진 오프셋, preset)가 우선. 보관·인계 자리처럼 대기 사진에 안 보이는 곳은 방법 B(칸 위 손목 맞춤)
+        # 판 칸은 방법 A(대기 사진 오프셋)만. 칸 위 손목 맞춤(B)은 끔: 2026-12-04 수직으로 바꾼 칸은 B의 빈 칸 비교 사진이
+        # 예전 자세라 f3에서 18 mm 엉뚱하게 옮김. 보관 칸은 파란 띠 맞춤(strip_servo)
+        run.board_servo = False
     try:
         robot.move_slowly(np.array([*np.radians(real_look_deg()), run.g]), deg_per_s=12)
         run.q = robot.read_q()[:5]
