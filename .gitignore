@@ -18,3 +18,6 @@ outputs/real/*
 !outputs/real/teach_joint_fit.json
 !outputs/real/wrist_servo.json
 MUJOCO_LOG.TXT
+
+# 자세 수정 전 자동 백업(로컬만)
+config/taught_squares_before_*.json
