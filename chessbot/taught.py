@@ -159,15 +159,24 @@ class TaughtPlanner:
         return q, float(np.linalg.norm(ep)), float(np.linalg.norm(er))
 
     def vertical_path(self, sq: str, dz_from: float, dz_to: float, step: float = 0.0005,
-                      grasp_dz: float = 0.0) -> tuple[list[np.ndarray], float]:
+                      grasp_dz: float = 0.0, dxy=(0.0, 0.0)) -> tuple[list[np.ndarray], float]:
         """칸 sq의 기록 자세(+grasp_dz)에서 위로 dz_from → dz_to(m)까지 손끝이 곧게 움직이는 관절각 열.
 
-        dz = 0이고 grasp_dz = 0인 끝점은 기록한 관절값 그대로입니다. (경로, 가장 큰 위치 오차 m)."""
-        key = (sq, round(dz_from, 5), round(dz_to, 5), round(step, 6), round(grasp_dz, 5))
+        dz = 0이고 grasp_dz = 0인 끝점은 기록한 관절값 그대로입니다. (경로, 가장 큰 위치 오차 m).
+        dxy: 기록 자세에서 수평으로 옮긴 만큼(월드 x, y m). 손목 카메라로 본 실제 기물 위치에 맞출 때(hover_servo)."""
+        dxy = (round(float(dxy[0]), 4), round(float(dxy[1]), 4))
+        shifted = dxy != (0.0, 0.0)
+        key = (sq, round(dz_from, 5), round(dz_to, 5), round(step, 6), round(grasp_dz, 5), dxy)
         if key in self._cache:
             return [q.copy() for q in self._cache[key][0]], self._cache[key][1]
         q_t = self.grasp_q(sq)
         p_t, r_t = self.kin.fk(q_t)
+        if shifted:
+            # 기록 자세에서 수평으로 조금씩 이어 풀어 옮긴 자세를 시작점으로(해가 튀지 않게)
+            off = np.array([dxy[0], dxy[1], 0.0])
+            for t in np.linspace(0.0, 1.0, max(2, int(np.linalg.norm(off) / 0.002) + 2))[1:]:
+                q_t, _, _ = self.solve_keep_orientation(p_t + t * off, r_t, q_t)
+            p_t = p_t + off
         lo, hi = sorted((dz_from, dz_to))
         n = max(1, int(math.ceil((hi - lo) / step)))
         heights = np.linspace(lo, hi, n + 1)

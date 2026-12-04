@@ -69,6 +69,8 @@ def main() -> None:
     ap.add_argument("--exposure", type=float, default=None)
     ap.add_argument("--no-mjpg", action="store_true")
     ap.add_argument("--port", type=int, default=8765)
+    ap.add_argument("--host", default="127.0.0.1",
+                    help="WSL이 NAT 네트워크면 0.0.0.0 (WSL에서는 Windows 호스트 IP로 받음: ip route의 default via 주소)")
     ap.add_argument("--backend", choices=("dshow", "msmf"), default="dshow",
                     help="손목 Innomaker는 msmf 2번(2026-12-01 기준), 삼각대 C270은 dshow 1번")
     a = ap.parse_args()
@@ -95,8 +97,8 @@ def main() -> None:
         def log_message(self, *args):
             pass
 
-    print(f"카메라 {a.index} → http://127.0.0.1:{a.port}/frame.png  (Ctrl+C로 끝)")
-    ThreadingHTTPServer(("127.0.0.1", a.port), H).serve_forever()
+    print(f"카메라 {a.index} → http://{a.host}:{a.port}/frame.png  (Ctrl+C로 끝)")
+    ThreadingHTTPServer((a.host, a.port), H).serve_forever()
 
 
 if __name__ == "__main__":
