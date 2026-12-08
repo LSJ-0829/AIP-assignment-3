@@ -28,6 +28,23 @@ REAL_DIR = ROOT / "outputs" / "real"  # 실물 보정 결과(카메라 정렬, �
 REAL_CONFIG = REAL_DIR / "real_config.json"
 # 실물 집기 자세 pitch 순서: 수직(90도)을 먼저, 안 되는 먼 칸만 덜 기울인 순서로(뒤로 젖히는 100도 이상은 쓰지 않음)
 REAL_PITCHES = (90.0, 80.0, 70.0, 60.0, 50.0, 40.0)
+# 실물 대기·사진 자세(관절 5개, 모델 각 도). 손목 카메라로 판이 보이게 맞춘 값(scripts/look_jog.py), 없으면 env.LOOK_DEG
+LOOK_POSE_FILE = ROOT / "config" / "look_pose.json"
+
+
+def real_look_deg() -> tuple[float, ...]:
+    if LOOK_POSE_FILE.exists():
+        return tuple(float(x) for x in json.loads(LOOK_POSE_FILE.read_text(encoding="utf-8"))["look_deg"])
+    from chessbot.env import LOOK_DEG
+    return tuple(LOOK_DEG)
+
+
+def real_look_grip_pct() -> float | None:
+    """대기·사진 자세의 집게 벌림(lerobot 0~100). 손목 카메라 시야를 집게가 가리지 않게 벌림. 없으면 None(그대로 둠)."""
+    if LOOK_POSE_FILE.exists():
+        v = json.loads(LOOK_POSE_FILE.read_text(encoding="utf-8")).get("grip_pct")
+        return None if v is None else float(v)
+    return None
 
 
 @dataclass
@@ -123,25 +140,62 @@ class RealRobot:
         self.off = np.radians(np.array(cfg.joint_offsets_deg, float))
         self.robot = None
         if not dry_run:
-            from lerobot.robots.so_follower import SO101FollowerConfig, SOFollower
-            rc = SO101FollowerConfig(port=cfg.port, id=cfg.robot_id, use_degrees=True,
-                                     calibration_dir=Path(cfg.calibration).parent,
-                                     disable_torque_on_disconnect=False)
-            self.robot = SOFollower(rc)
-            for k in range(4):  # 토크 켜기·설정 쓰기가 가끔 시간 초과(버스 잡음) → 다시 시도
-                try:
-                    self.robot.connect(calibrate=False)
-                    break
-                except ConnectionError:
-                    if k == 3:
-                        raise
-                    try:
-                        self.robot.bus.disconnect(disable_torque=False)
-                    except Exception:
-                        pass
-                    time.sleep(0.5)
+            self._connect()
         self._last = None
         self._last_cmd_q: np.ndarray | None = None
+
+    def _connect(self) -> None:
+        from lerobot.robots.so_follower import SO101FollowerConfig, SOFollower
+        rc = SO101FollowerConfig(port=self.cfg.port, id=self.cfg.robot_id, use_degrees=True,
+                                 calibration_dir=Path(self.cfg.calibration).parent,
+                                 disable_torque_on_disconnect=False)
+        self.robot = SOFollower(rc)
+        for k in range(4):  # 토크 켜기·설정 쓰기가 가끔 시간 초과(버스 잡음) → 다시 시도
+            try:
+                self.robot.connect(calibrate=False)
+                break
+            except ConnectionError:
+                if k == 3:
+                    raise
+                try:
+                    self.robot.bus.disconnect(disable_torque=False)
+                except Exception:
+                    pass
+                time.sleep(0.5)
+
+    def reconnect(self, wait_s: float = 20.0) -> None:
+        """USB 독이 리셋돼 포트가 끊겼을 때(2026-12-04 하루 여러 번): 옛 포트를 닫고, 포트가 다시 생기길 기다려 다시 연결.
+        모터 전원은 그대로라 마지막 목표 자세를 유지하고 있음. dock_watch.ps1이 usbipd attach를 다시 해 줘야 함."""
+        import os
+        print(f"\n  [로봇] USB 연결이 끊김 → {wait_s:.0f}초 안에 다시 연결 시도", flush=True)
+        try:
+            self.robot.bus.port_handler.closePort()
+        except Exception:
+            pass
+        t0 = time.monotonic()
+        last = None
+        while time.monotonic() - t0 < wait_s:
+            if os.path.exists(self.cfg.port):
+                try:
+                    self._connect()
+                    print("  [로봇] 다시 연결됨", flush=True)
+                    return
+                except Exception as exc:  # 포트는 생겼지만 아직 준비 안 됨
+                    last = exc
+            time.sleep(1.0)
+        raise ConnectionError(f"로봇 다시 연결 실패({wait_s:.0f}초): {last}")
+
+    def _io(self, fn):
+        """로봇 읽기·쓰기. 포트가 끊긴 오류면 한 번 다시 연결해서 다시 함."""
+        import termios
+        try:
+            return fn()
+        except (ConnectionError, OSError, termios.error) as exc:
+            if "Port is in use" not in str(exc) and not isinstance(exc, (OSError, termios.error)) \
+                    and "There is no status packet" not in str(exc):
+                raise
+            self.reconnect()
+            return fn()
 
     # 그리퍼 lerobot 값 ↔ adapter의 0~100(0 = 맞닿음, 100 = 가장 벌림)
     def _grip_to_real(self, g: float) -> float:
@@ -156,7 +210,7 @@ class RealRobot:
         if self.robot is None:
             q = self._last if self._last is not None else np.zeros(6)
         else:
-            obs = self.robot.get_observation()
+            obs = self._io(lambda: self.robot.get_observation())
             obs = dict(obs)
             obs["gripper.pos"] = self._grip_from_real(float(obs["gripper.pos"]))
             q = self.adapter.action_to_sim(obs)
@@ -193,7 +247,7 @@ class RealRobot:
         act["gripper.pos"] = self._grip_to_real(act["gripper.pos"])
         self._last = q_in.copy()
         if self.robot is not None:
-            self.robot.send_action(act)
+            self._io(lambda: self.robot.send_action(act))
         return act
 
     def move_slowly(self, q_goal: np.ndarray, deg_per_s: float = 10.0, hz: float = 50.0) -> None:

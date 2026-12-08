@@ -30,7 +30,11 @@ NAMES = ["shoulder_pan", "shoulder_lift", "elbow_flex", "wrist_flex", "wrist_rol
 
 
 def bus_and_adapter():
-    from lerobot.motors import Motor, MotorCalibration, MotorNormMode, SerialMotorsBus
+    from lerobot.motors import Motor, MotorCalibration, MotorNormMode
+    try:
+        from lerobot.motors import SerialMotorsBus  # lerobot 0.7.1
+    except ImportError:  # 0.6.x: SerialMotorsBus는 추상 클래스라 Feetech 버스를 씀
+        from lerobot.motors.feetech import FeetechMotorsBus as SerialMotorsBus
     from chessbot.real_adapter import RealAdapter
     cfg = RealConfig.load()
     cal = json.loads(Path(cfg.calibration).read_text())

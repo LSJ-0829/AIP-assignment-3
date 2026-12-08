@@ -1,0 +1,11 @@
+{
+ "look_deg": [
+  -7.56,
+  -64.84,
+  21.15,
+  88.92,
+  -1.19
+ ],
+ "grip_pct": 69.2,
+ "note": "scripts/look_teach.py"
+}
